@@ -192,7 +192,7 @@ describe('storage migration v1 → v2', () => {
     });
     const s = await new TablinStore(local, new MemoryArea()).getSettings();
     expect(s.sites).toHaveLength(6);
-    expect(s.delaySeconds).toBe(12);
+    expect(s.delaySeconds).toBe(5);
   });
 
   it('fresh installs simply get stamped as v2', async () => {

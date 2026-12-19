@@ -14,10 +14,10 @@ describe('settings validation', () => {
     }
   });
 
-  it('defaults to nudge mode (auto-close off) with a 12s delay', () => {
+  it('defaults to nudge mode (auto-close off) with a 5s delay', () => {
     const s = defaultSettings();
     expect(s.autoClose).toBe(false);
-    expect(s.delaySeconds).toBe(12);
+    expect(s.delaySeconds).toBe(5);
     expect(s.enabled).toBe(true);
     expect(s.behavior.protectAudible).toBe(true);
     expect(s.sites.map((x) => x.id)).toEqual([
@@ -40,7 +40,7 @@ describe('settings validation', () => {
     expect(s.behavior.speed).toBe(0.5);
     expect(validateSettings({ delaySeconds: 600 }).delaySeconds).toBe(60);
     expect(validateSettings({ delaySeconds: 12.6 }).delaySeconds).toBe(13);
-    expect(validateSettings({ delaySeconds: Number.NaN }).delaySeconds).toBe(12);
+    expect(validateSettings({ delaySeconds: Number.NaN }).delaySeconds).toBe(5);
   });
 
   it('close timer: defaults to 0 s (instant), clamps to 0–10 s, and fills in for older settings', () => {
@@ -132,7 +132,7 @@ describe('settings validation', () => {
   it('computes per-site delay overrides', () => {
     const s = defaultSettings();
     const yt = s.sites.find((x) => x.id === 'youtube')!;
-    expect(baseDelayMs(s, yt)).toBe(12_000);
+    expect(baseDelayMs(s, yt)).toBe(5_000);
     expect(baseDelayMs(s, { ...yt, delay: { mode: 'custom', seconds: 27 } })).toBe(27_000);
   });
 });

@@ -5,7 +5,7 @@ export const UPSTREAM_URL = 'https://github.com/Krishiv-Vaid/tablin';
 /** Countdown before the character appears (user-configurable range). */
 export const DELAY_MIN_SECONDS = 5;
 export const DELAY_MAX_SECONDS = 60;
-export const DEFAULT_DELAY_SECONDS = 12;
+export const DEFAULT_DELAY_SECONDS = 5;
 
 /** Escalation may shorten the countdown, but never below this. */
 export const MIN_ESCALATED_DELAY_MS = 1_500;

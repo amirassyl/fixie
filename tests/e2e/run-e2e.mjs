@@ -261,12 +261,12 @@ async function main() {
     },
   );
 
-  await check('install opens onboarding; defaults are nudge mode with a 12s delay', async () => {
+  await check('install opens onboarding; defaults are nudge mode with a 5s delay', async () => {
     await welcome.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
     await welcome.waitForSelector('.welcome');
     const { settings } = await inExt(welcome, () => chrome.storage.local.get('settings'));
     assert(settings.autoClose === false, 'autoClose should default to false');
-    assert(settings.delaySeconds === 12, 'default delay should be 12');
+    assert(settings.delaySeconds === 5, 'default delay should be 5');
     await welcome.setViewport({ width: 1180, height: 820 });
     await welcome.screenshot({ path: join(shots, 'onboarding.png') });
   });

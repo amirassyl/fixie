@@ -102,7 +102,9 @@ export async function harness(patch: (s: Settings) => Settings = (s) => s): Prom
   const local = new MemoryArea();
   const session = new MemoryArea();
   const store = new TablinStore(local, session);
-  await store.setSettings(patch({ ...defaultSettings(), onboardingComplete: true }));
+  await store.setSettings(
+    patch({ ...defaultSettings(), delaySeconds: 12, onboardingComplete: true }),
+  );
   const tabs = new FakeTabs();
   const clock = new TestClock();
   const make = () => new DistractionManager({ store, tabs, clock, newId: () => `id-${++ids}` });

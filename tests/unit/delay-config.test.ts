@@ -58,7 +58,7 @@ describe('delay config', () => {
     const s = defaultSettings();
     const inherit = { delay: { mode: 'inherit' as const } };
     const custom = { delay: { mode: 'custom' as const, seconds: 27 } };
-    expect(siteDelaySeconds(s, inherit)).toBe(12);
+    expect(siteDelaySeconds(s, inherit)).toBe(5);
     s.delaySeconds = 40;
     expect(siteDelaySeconds(s, inherit)).toBe(40);
     expect(siteDelaySeconds(s, custom)).toBe(27);

@@ -29,7 +29,7 @@ describe('storage persistence', () => {
     expect((local.data.get(LOCAL_KEYS.settings) as { delaySeconds: number }).delaySeconds).toBe(60);
     local.data.set(LOCAL_KEYS.settings, { delaySeconds: 'oops', enabled: false });
     const s = await store.getSettings();
-    expect(s.delaySeconds).toBe(12);
+    expect(s.delaySeconds).toBe(5);
     expect(s.enabled).toBe(false);
   });
 
