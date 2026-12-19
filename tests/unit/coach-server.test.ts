@@ -69,6 +69,17 @@ describe('coach server', () => {
     expect(f).not.toHaveBeenCalled();
   });
 
+  it('counts an IPv6 network as one caller', async () => {
+    openai(good);
+    const e = env();
+    for (const ip of ['2001:db8:1:2:aaaa::1', '2001:db8:1:2:bbbb:1:2:3', '2001:db8::9']) {
+      const headers = { Origin: 'chrome-extension://abc', 'CF-Connecting-IP': ip };
+      await server.fetch(request({ prompt: 'x' }, { headers }), e);
+    }
+    const keys = vi.mocked(e.PER_IP.limit).mock.calls.map(([o]) => o.key);
+    expect(keys).toEqual(['2001:db8:1:2', '2001:db8:1:2', '2001:db8:0:0']);
+  });
+
   it('answers the browser preflight check', async () => {
     const res = await server.fetch(request(null, { method: 'OPTIONS', body: undefined }), env());
     expect(res.status).toBe(204);

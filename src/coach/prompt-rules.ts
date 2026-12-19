@@ -16,43 +16,82 @@ export interface Coaching {
 
 /** The person already asked to be guided, so there is nothing to improve. */
 const GUIDED = [
-  /\b(?:don'?t|do not|without|not)\s+(?:just\s+)?(?:giv(?:e|ing)|tell(?:ing)?|show(?:ing)?|solv(?:e|ing)|writ(?:e|ing)|reveal(?:ing)?)\b/i,
+  /\b(?:don'?t|do not|without|not)\s+(?:just\s+)?(?:giv(?:e|ing)|tell(?:ing)?|show(?:ing)?|reveal(?:ing)?|writ(?:e|ing))\s+(?:me\s+)?(?:the|a|any)\s+(?:(?:final|full|whole|complete|finished|direct)\s+)*(?:answers?|solutions?|summary|essay|code)\b/i,
+  /\b(?:don'?t|do not|without|not)\s+(?:just\s+)?(?:solv(?:e|ing)|writ(?:e|ing)|do(?:ing)?)\s+(?:it|this)\b/i,
   /\b(?:hints?|quiz me|guide me|check my|feedback on my|review my|help me understand|teach me|ask me)\b/i,
   /答え(?:は|を)?(?:言わ|教え|出さ|書か)ない|ヒント|理解したい|添削/,
 ];
 
+/** Polite openers people put before the actual request. */
+const OPENER = String.raw`^\s*(?:(?:please|pls|hey|hi|hello|ok(?:ay)?|so|can (?:you|u)|could you|would you|will you|help me(?: to)?|i (?:need|want) you to)[\s,]+)*`;
+
+/** Asking how or why is already learning: "how do I write a good essay?" */
+const ASKS_HOW = new RegExp(
+  `${OPENER}(?:how|why|explain|describe how|what does|show me how|tell me how|tell me why)\\b`,
+  'i',
+);
+
+/** "Answer only" hands over the thinking, however the question starts. */
+const ANSWER_ONLY =
+  /\b(?:just|only)\s+(?:give|tell|send|show)\s+me\s+the\s+(?:final\s+)?(?:answers?|solutions?)\b|\bgive me the (?:final )?(?:answers?|solutions?)\b|\b(?:answer|solution)s? only\b|\bno explanations?\b|\bwithout (?:any )?explanations?\b/i;
+
+// Up to the end of the sentence; the dot in "2.5 pages" doesn't end one.
+const SAME_SENTENCE = String.raw`(?:[^.?!\n]|\.(?=\d)){0,60}`;
+
 const RULES: ReadonlyArray<[PromptKind, RegExp]> = [
   [
-    'answer',
-    /\b(?:just|only)\s+(?:give|tell|send|show)\s+me\s+the\s+(?:final\s+)?(?:answers?|solutions?)\b|\bgive me the (?:final )?(?:answers?|solutions?)\b|\b(?:answer|solution)s? only\b|\bno explanations?\b|\bwithout (?:any )?explanations?\b/i,
-  ],
-  [
     'essay',
-    /\b(?:write|draft|finish|complete|generate|make)\b[^.?!\n]{0,60}\b(?:essay|paper|report|thesis|paragraph|reflection|introduction|conclusion|discussion post|lab report|speech|book review|case study)\b/i,
+    new RegExp(
+      String.raw`\b(?:write|draft|finish|complete|generate)\b${SAME_SENTENCE}\b(?:essay|paper|report|thesis|paragraph|reflection|introduction|conclusion|discussion post|speech|book review|case study)\b`,
+      'i',
+    ),
   ],
+  ['essay', /\bmake (?:me )?an? [^.?!\n]{0,40}\b(?:essay|report|speech)\b/i],
   [
     'code',
-    /\b(?:write|code|implement|create|generate)\b[^.?!\n]{0,50}\b(?:function|program|script|algorithm|class|sql query)\b/i,
+    /\b(?:write|code|implement|create|generate)\b[^.?!\n]{0,50}\b(?:function|program|algorithm|sql query)\b|\bwrite\b[^.?!\n]{0,30}\bcode\b/i,
   ],
   [
     'problem',
-    /\b(?:solve|do|finish|complete|answer)\s+(?:this|these|that|my|the|all)\b[^.?!\n]{0,40}\b(?:problems?|equations?|questions?|exercises?|homework|assignments?|quiz|worksheet|integrals?|proofs?|problem set|pset)\b|^\s*(?:please\s+|can you\s+|could you\s+)?(?:solve|prove)\b|\bdo (?:it|this|my \w+) for me\b|\bdo my (?:homework|assignment)\b/i,
+    /\b(?:solve|do|finish|complete|answer)\s+(?:this|these|that|my|the|all)\b[^.?!\n]{0,40}\b(?:problems?|equations?|questions?|exercises?|homework|assignments?|quiz|worksheet|integrals?|proofs?|problem set|pset)\b/i,
+  ],
+  [
+    'problem',
+    new RegExp(
+      String.raw`${OPENER}(?:solve|prove)\b(?![^\n]*\b(?:conflicts?|bugs?|issues?|errors?|crash(?:es)?)\b)`,
+      'i',
+    ),
+  ],
+  [
+    'problem',
+    /\bdo (?:it|this|my \w+) for me\b|\b(?:do|write) my (?:homework|assignment)\b|\banswer (?:question|number|no\.?|q|#)\s*\d/i,
+  ],
+  [
+    'problem',
+    /\b(?:find|calculate|compute|evaluate|work out)\s+the\s+(?:[\w-]+\s+){0,2}(?:derivative|integral|antiderivative|limit|slope|roots?|determinant|eigenvalues?|value of [a-z]\b)/i,
   ],
   [
     'summary',
     /\b(?:summari[sz]e|give me (?:a|the) summary of|tl;?dr)\b[^.?!\n]{0,60}\b(?:chapters?|articles?|books?|papers?|readings?|lectures?|novel|textbook)\b/i,
   ],
+  ['answer', /\bwhat(?:'s| is| are) the (?:right |correct |final )?answers? (?:to|for)\b/i],
   [
     'answer',
     /答え(?:だけ|を)?(?:教えて|ください|出して|ちょうだい)|正解を教えて|説明(?:は)?(?:不要|いらない)/,
   ],
   [
     'essay',
-    /(?:レポート|作文|エッセイ|小論文|論文|感想文|志望理由書)[^。\n]{0,20}(?:書いて|作って|作成して|完成させて)/,
+    /(?:レポート|作文|エッセイ|小論文|論文|感想文|志望理由書)[^。\n]{0,20}(?:書いて|作って|作成して|完成させて)(?![あいる])/,
   ],
-  ['code', /(?:コード|プログラム|関数|スクリプト)[^。\n]{0,20}(?:書いて|作って|作成して)/],
-  ['problem', /(?:問題|宿題|課題|方程式|積分|式)[^。\n]{0,20}(?:解いて|やって|答えて|終わらせて)/],
-  ['summary', /(?:章|記事|本|論文|教科書|講義)[^。\n]{0,20}(?:要約して|まとめて)/],
+  ['code', /(?:コード|プログラム|関数)[^。\n]{0,20}(?:書いて|作って|作成して)(?![あいる])/],
+  [
+    'problem',
+    /を解いて(?![あいる])|(?:問題|宿題|課題)[^。\n]{0,20}(?:やって|答えて|終わらせて)(?![あいる])/,
+  ],
+  [
+    'summary',
+    /(?:章|記事|本|論文|教科書|講義)[^。\n]{0,20}(?:要約して|まとめて)(?=$|[\s。！!]|ください|くれ|ほしい)/,
+  ],
 ];
 
 const EN: Record<PromptKind, { reason: string; ask: string }> = {
@@ -108,7 +147,9 @@ export function checkPrompt(text: string): Flag | null {
   const prompt = text.replace(/[’‘]/g, "'").trim();
   if (prompt.length < 4) return null;
   if (GUIDED.some((pattern) => pattern.test(prompt))) return null;
-  const kind = RULES.find(([, pattern]) => pattern.test(prompt))?.[0];
+  let kind: PromptKind | undefined;
+  if (ANSWER_ONLY.test(prompt)) kind = 'answer';
+  else if (!ASKS_HOW.test(prompt)) kind = RULES.find(([, pattern]) => pattern.test(prompt))?.[0];
   if (!kind) return null;
   return { kind, reason: (isJapanese(prompt) ? JA : EN)[kind].reason };
 }

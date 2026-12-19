@@ -42,6 +42,8 @@ export const LOCAL_KEYS = {
   unseenUnlocks: 'unseenUnlocks',
   /** Optional override of COACH_ENDPOINT, for a local or self-hosted server. */
   coachEndpoint: 'coachEndpoint',
+  /** Copy of the current pause (including session pauses) for the coach script. */
+  coachPause: 'coachPause',
 } as const;
 
 /** chrome.storage.session — survives worker suspension, cleared when the browser quits. */

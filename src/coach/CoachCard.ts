@@ -20,9 +20,12 @@ export interface CardCallbacks {
 const GAP = 14;
 const MAX_WIDTH = 540;
 const BUDDY_PX = 64;
+/** A second tap of Enter right after the pause must not accept something nobody has read. */
+const SETTLE_MS = 700;
 
 export class CoachCard {
   readonly host: HTMLElement;
+  private readonly root: ShadowRoot;
   private readonly card: HTMLDivElement;
   private readonly reason: HTMLParagraphElement;
   private readonly text: HTMLTextAreaElement;
@@ -31,6 +34,7 @@ export class CoachCard {
   private readonly original: HTMLButtonElement;
   private readonly buddy: Character;
   private readonly win: Window;
+  private settledAt = Infinity;
 
   constructor(
     private readonly doc: Document,
@@ -50,7 +54,7 @@ export class CoachCard {
     ] as const) {
       this.host.style.setProperty(prop, value, 'important');
     }
-    const root = this.host.attachShadow({ mode: 'closed' });
+    const root = (this.root = this.host.attachShadow({ mode: 'closed' }));
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(`${characterCss}\n${overlayCss}\n${coachCss}`);
     root.adoptedStyleSheets = [sheet];
@@ -109,10 +113,8 @@ export class CoachCard {
     doc.documentElement.append(this.host);
     this.place();
     this.win.addEventListener('resize', this.place);
-    this.win.requestAnimationFrame(() => {
-      this.card.classList.add('fx-on');
-      this.card.focus({ preventScroll: true });
-    });
+    this.card.focus({ preventScroll: true });
+    this.win.requestAnimationFrame(() => this.card.classList.add('fx-on'));
   }
 
   private el<K extends keyof HTMLElementTagNameMap>(
@@ -146,7 +148,8 @@ export class CoachCard {
     this.place();
     this.buddy.preview('idle');
     // Ready for a deliberate Enter, unless the person is already somewhere else in the card.
-    this.use.focus({ preventScroll: true });
+    this.settledAt = Date.now() + SETTLE_MS;
+    if (this.doc.activeElement === this.host) this.use.focus({ preventScroll: true });
   }
 
   /** Something couldn't be done automatically; say what to do instead. */
@@ -157,6 +160,7 @@ export class CoachCard {
     this.use.hidden = true;
     this.use.style.display = 'none';
     this.original.textContent = 'OK';
+    this.settledAt = 0;
     this.place();
     this.original.focus({ preventScroll: true });
   }
@@ -166,7 +170,13 @@ export class CoachCard {
    * because chat sites grab stray typing for their own message box.
    */
   handleKey(event: KeyboardEvent): void {
-    if (event.type !== 'keydown' || event.isComposing) return;
+    if (event.isComposing) return;
+    const presses = event.key === 'Enter' || event.key === ' ';
+    if (presses && Date.now() < this.settledAt && this.root.activeElement !== this.text) {
+      event.preventDefault();
+      return;
+    }
+    if (event.type !== 'keydown') return;
     if (event.key === 'Escape') {
       event.preventDefault();
       this.callbacks.onDismiss();

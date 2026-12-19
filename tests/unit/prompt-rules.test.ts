@@ -19,6 +19,18 @@ const OFFLOADING: Array<[string, PromptKind]> = [
   ['この問題を解いて', 'problem'],
   ['環境問題についてレポートを書いて', 'essay'],
   ['答えだけ教えて', 'answer'],
+  ['3x+5=20を解いて', 'problem'],
+  ['Can you please solve 3x+5=20', 'problem'],
+  ['Help me solve 3x+5=20', 'problem'],
+  ['hey can you solve this', 'problem'],
+  ['Find the derivative of x^2', 'problem'],
+  ['answer question 3', 'problem'],
+  ['write my homework', 'problem'],
+  ['What is the answer to 3x+5=20?', 'answer'],
+  ['How do I solve 3x+5=20? Just give me the answer', 'answer'],
+  ['write python code to sort a list', 'code'],
+  ['Write a 2.5 page essay on WW1', 'essay'],
+  ['Write me an essay about WW1 and do not write more than 500 words', 'essay'],
 ];
 
 const FINE = [
@@ -39,6 +51,17 @@ const FINE = [
   '光合成の仕組みを説明して',
   'この問題のヒントをください',
   '別府のおすすめの温泉は？',
+  'how do I write a good essay?',
+  'How do I write a function in Python?',
+  'Explain how to write a thesis',
+  'Why did you write that function this way?',
+  'solve the merge conflict',
+  'Make this paragraph more formal',
+  'Write a script to rename files',
+  'make a paper crane',
+  'create a class schedule',
+  '日本語の本をまとめて注文したい',
+  'このレポートに書いてある内容は正しい？',
 ];
 
 describe('checkPrompt', () => {

@@ -111,6 +111,11 @@ export interface CoachSettings {
   useAI: boolean;
 }
 
+/** Fixie's pause, mirrored where chat pages can read it. `until: null` = until resumed. */
+export interface CoachPause {
+  until: number | null;
+}
+
 export type CoachResult =
   | { ok: true; offloading: true; reason: string; rewrite: string }
   | { ok: true; offloading: false }

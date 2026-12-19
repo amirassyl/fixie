@@ -1,13 +1,20 @@
 /**
  * Stand-in chat page for coach-e2e.mjs. Uses the same editor libraries as the real sites
- * (ProseMirror for ChatGPT and Claude, Quill for Gemini). Sent messages go to window.sent.
+ * (ProseMirror for ChatGPT and Claude, Lexical for Gemini). Sent messages go to window.sent.
  */
+import { registerPlainText } from '@lexical/plain-text';
+import {
+  $createParagraphNode,
+  $getRoot,
+  COMMAND_PRIORITY_HIGH,
+  createEditor,
+  KEY_ENTER_COMMAND,
+} from 'lexical';
 import { baseKeymap } from 'prosemirror-commands';
 import { keymap } from 'prosemirror-keymap';
 import { schema } from 'prosemirror-schema-basic';
 import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import Quill from 'quill';
 
 window.sent = [];
 const form = document.querySelector('form');
@@ -31,26 +38,31 @@ const sync = () => {
 };
 
 if (host === 'gemini.google.com') {
-  const box = document.createElement('rich-textarea');
-  box.style.display = 'block';
-  box.append(document.createElement('div'));
+  const box = document.createElement('div');
+  box.contentEditable = 'true';
+  box.setAttribute('role', 'textbox');
   form.prepend(box);
-  const quill = new Quill(box.firstChild, { modules: { toolbar: false } });
-  read = () => quill.getText();
-  clear = () => quill.setText('');
-  quill.on('text-change', sync);
-  quill.root.addEventListener(
-    'keydown',
+  const editor = createEditor({ onError: (e) => console.error(e) });
+  editor.setRootElement(box);
+  registerPlainText(editor);
+  read = () => editor.getEditorState().read(() => $getRoot().getTextContent());
+  clear = () =>
+    editor.update(() => {
+      $getRoot().clear().append($createParagraphNode()).selectEnd();
+    });
+  clear();
+  editor.registerUpdateListener(sync);
+  editor.registerCommand(
+    KEY_ENTER_COMMAND,
     (e) => {
-      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-        e.preventDefault();
-        e.stopPropagation();
-        send();
-      }
+      if (e.shiftKey) return false;
+      e.preventDefault();
+      send();
+      return true;
     },
-    true,
+    COMMAND_PRIORITY_HIGH,
   );
-  button.className = 'send-button';
+  button.setAttribute('aria-label', 'Send message');
 } else {
   const fresh = () =>
     EditorState.create({
@@ -70,16 +82,24 @@ if (host === 'gemini.google.com') {
     view.updateState(fresh());
     sync();
   };
+  window.switchChat = (draft) => {
+    view.updateState(fresh());
+    view.dispatch(view.state.tr.insertText(draft));
+  };
   if (host === 'claude.ai') {
     view.dom.dataset.testid = 'chat-input';
     button.dataset.testid = 'chat-input-send';
   } else {
-    view.dom.id = 'prompt-textarea';
-    button.dataset.testid = 'send-button';
+    // As on the live site: no id on the box, only a role, and a plain submit button.
+    view.dom.setAttribute('role', 'textbox');
+    button.setAttribute('aria-label', 'Send');
   }
 }
-button.type = 'button';
-button.addEventListener('click', send);
+button.type = 'submit';
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  send();
+});
 sync();
 
 // Chat sites pull stray typing into their own box; the card has to survive that.

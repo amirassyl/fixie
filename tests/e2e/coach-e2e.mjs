@@ -292,10 +292,15 @@ async function main() {
     await gone(page);
     assert((await sent(page)).length === 0, 'nothing sent');
     await page.keyboard.type('!');
-    const text = await page.$eval('#prompt-textarea', (e) => e.innerText.trim());
+    const text = await page.$eval('[role="textbox"]', (e) => e.innerText.trim());
     assert(text.includes('!') && text.length === FLAGGED.length + 1, `still editing: ${text}`);
     await page.keyboard.press('Enter');
     await ready(page);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
+    await sleep(250);
+    assert((await sent(page)).length === 0, 'a quick double Enter must not send');
+    await sleep(700);
     await page.keyboard.press('Enter');
     await gone(page);
     await sleep(300);
@@ -361,6 +366,56 @@ async function main() {
       await page.close();
     },
   );
+
+  await check('another conversation: "Use this" leaves its draft alone', async () => {
+    const page = await open('chatgpt.com');
+    await page.keyboard.type(FLAGGED);
+    await page.keyboard.press('Enter');
+    await ready(page);
+    await page.evaluate(() => window.switchChat('a draft in another chat'));
+    await press(page, 'Use this');
+    await gone(page);
+    await sleep(300);
+    assert((await sent(page)).length === 0, 'nothing sent');
+    const text = await page.$eval('[role="textbox"]', (e) => e.innerText.trim());
+    assert(text === 'a draft in another chat', text);
+    await page.close();
+  });
+
+  await check('Esc while Send is unavailable really cancels', async () => {
+    const page = await open('chatgpt.com');
+    await page.keyboard.type(FLAGGED);
+    await page.keyboard.press('Enter');
+    await ready(page);
+    await sleep(300);
+    await page.evaluate(() => (document.querySelector('#send').disabled = true));
+    await press(page, 'Send mine anyway');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => (document.querySelector('#send').disabled = false));
+    await sleep(1300);
+    assert((await sent(page)).length === 0, 'nothing sent');
+    await page.close();
+  });
+
+  await check('Emergency stop also pauses the coach, and Resume brings it back', async () => {
+    const tell = (type) => ext.evaluate((t) => chrome.runtime.sendMessage({ type: t }), type);
+    const page = await open('chatgpt.com');
+    await page.keyboard.type(FLAGGED);
+    await page.keyboard.press('Enter');
+    await ready(page);
+    await tell('EMERGENCY_STOP');
+    await gone(page);
+    await page.click('[role="textbox"]');
+    await page.keyboard.press('Enter');
+    await sleep(300);
+    assert((await sent(page)).length === 1, 'sends normally while stopped');
+    await tell('RESUME');
+    await sleep(300);
+    await page.keyboard.type(FLAGGED);
+    await page.keyboard.press('Enter');
+    await ready(page);
+    await page.close();
+  });
 
   await check('coach off: flagged messages send normally', async () => {
     await setCoach({ enabled: false, useAI: true });

@@ -5,19 +5,32 @@ type Editor = HTMLElement;
 
 export const normalize = (text: string) => text.replace(/[\s\u200b\ufeff]+/g, ' ').trim();
 
-function first(doc: Document, selectors: readonly string[]): HTMLElement | null {
+function first<T extends HTMLElement>(
+  within: ParentNode,
+  selectors: readonly string[],
+  accept: (el: T) => boolean = () => true,
+): T | null {
   for (const selector of selectors) {
-    for (const el of doc.querySelectorAll<HTMLElement>(selector)) {
+    for (const el of within.querySelectorAll<T>(selector)) {
       // Sites keep hidden fallbacks around; only a rendered one counts.
-      if (el.getClientRects().length > 0) return el;
+      if (el.getClientRects().length > 0 && accept(el)) return el;
     }
   }
   return null;
 }
 
+/** While a reply is streaming, sites can turn the same button into Stop. */
+const isSend = (button: HTMLButtonElement) =>
+  !/stop|停止/i.test(`${button.dataset.testid ?? ''} ${button.getAttribute('aria-label') ?? ''}`);
+
 export const findEditor = (doc: Document, site: ChatSite): Editor | null => first(doc, site.editor);
-export const findSend = (doc: Document, site: ChatSite) =>
-  first(doc, site.send) as HTMLButtonElement | null;
+export function findSend(doc: Document, site: ChatSite): HTMLButtonElement | null {
+  const form = findEditor(doc, site)?.closest('form');
+  return (
+    first(form ?? doc, site.send, isSend) ??
+    (form ? first(form, ['button[type="submit"]'], isSend) : null)
+  );
+}
 
 export function readEditor(editor: Editor): string {
   return (editor instanceof HTMLTextAreaElement ? editor.value : editor.innerText).trim();
@@ -76,15 +89,34 @@ export async function replaceText(editor: Editor, text: string): Promise<boolean
   return false;
 }
 
-/** Presses the site's Send button, waiting briefly for it to become available. */
-export async function pressSend(doc: Document, site: ChatSite): Promise<boolean> {
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Presses the site's Send button, waiting briefly for it to become available, and confirms the
+ * message left the box. `wanted` is checked before pressing, so cancelling really cancels.
+ */
+export async function pressSend(
+  doc: Document,
+  site: ChatSite,
+  text: string,
+  wanted: () => boolean,
+): Promise<'sent' | 'cancelled' | 'failed'> {
+  const stillThere = () => {
+    const editor = findEditor(doc, site);
+    return editor !== null && normalize(readEditor(editor)) === normalize(text);
+  };
   for (let i = 0; i < 20; i++) {
+    if (!wanted() || !stillThere()) return 'cancelled';
     const button = findSend(doc, site);
     if (button && !button.disabled && button.getAttribute('aria-disabled') !== 'true') {
       button.click();
-      return true;
+      for (let j = 0; j < 40; j++) {
+        if (!stillThere()) return 'sent';
+        await pause(50);
+      }
+      return 'failed';
     }
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await pause(50);
   }
-  return false;
+  return 'failed';
 }

@@ -1,4 +1,8 @@
-/** Where the message box and Send button live on each chat site. First match wins. */
+/**
+ * Where the message box and Send button live on each chat site. First match wins. If no Send
+ * selector matches, the message box's own form submit button is used (see findSend).
+ * Checked on the live sites on 2026-12-20.
+ */
 export interface ChatSite {
   id: 'chatgpt' | 'claude' | 'gemini';
   host: string;
@@ -34,6 +38,7 @@ export const CHAT_SITES: readonly ChatSite[] = [
     id: 'gemini',
     host: 'gemini.google.com',
     editor: [
+      'form [contenteditable="true"][role="textbox"]',
       'rich-textarea .ql-editor[contenteditable="true"]',
       '.ql-editor[contenteditable="true"]',
     ],

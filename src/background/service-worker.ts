@@ -109,6 +109,9 @@ async function onPauseChanged(pause: PauseState | null): Promise<void> {
 
 async function updateBadge(): Promise<void> {
   const status = await distraction.status();
+  await local.set({
+    [LOCAL_KEYS.coachPause]: status.pause ? { until: status.pause.until } : null,
+  });
   let text = !status.enabled ? 'off' : status.pause ? 'zz' : '';
   let color = '#3B3631';
   if (status.focus) {

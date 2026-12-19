@@ -17,6 +17,16 @@ export interface Env {
 
 const OPENAI_TIMEOUT_MS = 8000;
 
+/** One network = one caller. IPv6 users can rotate addresses freely within their /64. */
+function networkOf(ip: string): string {
+  if (!ip.includes(':')) return ip;
+  const [head = '', tail] = ip.split('::');
+  const left = head.split(':').filter(Boolean);
+  const right = (tail ?? '').split(':').filter(Boolean);
+  const zeros = tail === undefined ? 0 : Math.max(0, 8 - left.length - right.length);
+  return [...left, ...Array<string>(zeros).fill('0'), ...right].slice(0, 4).join(':');
+}
+
 function reply(status: number, body: unknown, origin: string): Response {
   return new Response(body === null ? null : JSON.stringify(body), {
     status,
@@ -44,7 +54,7 @@ export default {
     const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : '';
     if (!prompt || prompt.length > MAX_PROMPT_CHARS) return reply(400, { error: 'prompt' }, origin);
 
-    const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+    const ip = networkOf(request.headers.get('CF-Connecting-IP') ?? 'unknown');
     if (!(await env.PER_IP.limit({ key: ip })).success)
       return reply(429, { error: 'busy' }, origin);
     if (!(await env.GLOBAL.limit({ key: 'all' })).success)
