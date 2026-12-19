@@ -119,6 +119,11 @@ export function Welcome(props: { settings: Settings; update: SettingsUpdater; on
                 doesn't read or collect page content.
               </li>
               <li>
+                <strong>ChatGPT, Claude and Gemini</strong>, so {name} can pause a prompt that hands
+                over your thinking and suggest a better one. Only a paused prompt is sent to Fixie's
+                server and OpenAI to be rewritten. You can turn that off in Settings.
+              </li>
+              <li>
                 <strong>Storage</strong> for your settings and counters, kept on this device only.
               </li>
               <li>
@@ -128,7 +133,7 @@ export function Welcome(props: { settings: Settings; update: SettingsUpdater; on
               </li>
             </ul>
             <p className="note">
-              No accounts, analytics or ads. Fixie never sends anything anywhere.
+              No accounts, analytics or ads. Prompts that aren't paused never leave your browser.
             </p>
           </div>
         )}

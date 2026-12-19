@@ -11,6 +11,7 @@ import {
   ALARM_FOCUS_END,
   ALARM_FOCUS_TICK,
   ALARM_PAUSE_END,
+  COACH_ENDPOINT,
   CUSTOM_SCRIPT_ID,
 } from '../shared/constants';
 import { COSMETICS_BY_ID, equip } from '../shared/cosmetics';
@@ -22,8 +23,16 @@ import {
 } from '../shared/messages';
 import { migrateStorage } from '../shared/migrations';
 import { chromeArea, LOCAL_KEYS, TablinStore } from '../shared/storage';
-import type { FocusHistoryEntry, PauseState, Settings, UnlockEvent } from '../shared/types';
+import type {
+  CoachResult,
+  FocusHistoryEntry,
+  PauseState,
+  Settings,
+  UnlockEvent,
+} from '../shared/types';
 import { matchPatternsFor } from '../detection/website-detector';
+import { CHAT_MATCH_PATTERNS, chatSiteFor } from '../coach/chat-sites';
+import { requestCoaching } from '../coach/coach-client';
 import { DistractionManager } from './distraction-manager';
 import { FocusManager } from './focus-manager';
 import { completionMessage } from '../shared/focus-messages';
@@ -160,6 +169,15 @@ async function progressSnapshot(): Promise<ProgressSnapshot> {
   return { now: Date.now(), achievements, inventory, unseen, stats };
 }
 
+/** Rewrites a flagged prompt. Anything short of success falls back to a built-in rewrite. */
+async function coachRewrite(prompt: string, senderUrl?: string): Promise<CoachResult> {
+  if (!senderUrl || !chatSiteFor(new URL(senderUrl).hostname)) return { ok: false };
+  const { coach } = await store.getSettings();
+  if (!coach.enabled || !coach.useAI) return { ok: false };
+  const override = (await local.get([LOCAL_KEYS.coachEndpoint]))[LOCAL_KEYS.coachEndpoint];
+  return requestCoaching(typeof override === 'string' ? override : COACH_ENDPOINT, prompt);
+}
+
 // ---------------------------------------------------------------------------
 // Messaging
 
@@ -169,6 +187,7 @@ const handlers: Handlers = {
   COUNTDOWN_ELAPSED: (_msg, s) => distraction.handleCountdownElapsed(s.tabId!, 'content'),
   REQUEST_CLOSE: (msg, s) => distraction.requestClose(s.tabId!, msg.trigger, msg.hasUnsavedInput),
   SNOOZE_TAB: (_msg, s) => distraction.snoozeTab(s.tabId!),
+  COACH_REWRITE: (msg, s) => coachRewrite(msg.prompt, s.url),
   GET_STATUS: () => distraction.status(),
   SET_ENABLED: (msg) => distraction.setEnabled(msg.enabled),
   SET_AUTO_CLOSE: (msg) => distraction.setAutoClose(msg.enabled),
@@ -305,16 +324,22 @@ async function injectIntoOpenTabs(settings: Settings): Promise<void> {
   const patterns = settings.sites
     .filter((s) => s.builtIn)
     .flatMap((s) => s.domains.flatMap(matchPatternsFor));
-  const open = await chrome.tabs.query({ url: patterns });
-  await Promise.all(
-    open.map((tab) =>
-      tab.id === undefined
-        ? undefined
-        : chrome.scripting
-            .executeScript({ target: { tabId: tab.id }, files: ['content-script.js'] })
-            .catch(() => undefined),
-    ),
-  );
+  const inject = async (url: string[], file: string) => {
+    const open = await chrome.tabs.query({ url });
+    await Promise.all(
+      open.map((tab) =>
+        tab.id === undefined
+          ? undefined
+          : chrome.scripting
+              .executeScript({ target: { tabId: tab.id }, files: [file] })
+              .catch(() => undefined),
+      ),
+    );
+  };
+  await Promise.all([
+    inject(patterns, 'content-script.js'),
+    inject(CHAT_MATCH_PATTERNS, 'coach-script.js'),
+  ]);
 }
 
 /**

@@ -40,6 +40,8 @@ export const LOCAL_KEYS = {
   achievements: 'achievements',
   inventory: 'inventory',
   unseenUnlocks: 'unseenUnlocks',
+  /** Optional override of COACH_ENDPOINT, for a local or self-hosted server. */
+  coachEndpoint: 'coachEndpoint',
 } as const;
 
 /** chrome.storage.session — survives worker suspension, cleared when the browser quits. */

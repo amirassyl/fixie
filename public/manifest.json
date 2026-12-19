@@ -42,7 +42,10 @@
     "*://reddit.com/*",
     "*://*.reddit.com/*",
     "*://x.com/*",
-    "*://*.x.com/*"
+    "*://*.x.com/*",
+    "https://chatgpt.com/*",
+    "https://claude.ai/*",
+    "https://gemini.google.com/*"
   ],
   "optional_host_permissions": ["*://*/*"],
   "content_scripts": [
@@ -63,6 +66,11 @@
       ],
       "js": ["content-script.js"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://chatgpt.com/*", "https://claude.ai/*", "https://gemini.google.com/*"],
+      "js": ["coach-script.js"],
+      "run_at": "document_start"
     }
   ],
   "commands": {

@@ -15,9 +15,11 @@ const pages = run([]);
 // Give the first build a head start: it empties dist/ before the content build writes into it.
 setTimeout(() => {
   const content = run(['--config', 'vite.content.config.ts']);
+  const coach = run(['--config', 'vite.coach.config.ts']);
   const stop = () => {
     pages.kill();
     content.kill();
+    coach.kill();
     process.exit(0);
   };
   process.on('SIGINT', stop);

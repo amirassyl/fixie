@@ -81,6 +81,7 @@ export function defaultSettings(): Settings {
     character: { ...DEFAULT_CHARACTER },
     behavior: { ...DEFAULT_BEHAVIOR },
     focus: { ...DEFAULT_FOCUS },
+    coach: { enabled: true, useAI: true },
     onboardingComplete: false,
   };
 }
@@ -264,6 +265,7 @@ export function validateSettings(raw: unknown): Settings {
   const c = isRecord(raw.character) ? raw.character : {};
   const b = isRecord(raw.behavior) ? raw.behavior : {};
   const f = isRecord(raw.focus) ? raw.focus : {};
+  const coach = isRecord(raw.coach) ? raw.coach : {};
 
   return {
     schemaVersion: 2,
@@ -304,6 +306,10 @@ export function validateSettings(raw: unknown): Settings {
       speed: num(b.speed, SPEED_SETTING_MIN, SPEED_SETTING_MAX, d.behavior.speed, 0.05),
       protectAudible: bool(b.protectAudible, d.behavior.protectAudible),
       switchAway: oneOf(b.switchAway, SWITCH_AWAY_BEHAVIORS, d.behavior.switchAway),
+    },
+    coach: {
+      enabled: bool(coach.enabled, d.coach.enabled),
+      useAI: bool(coach.useAI, d.coach.useAI),
     },
     focus: {
       focusMinutes: num(

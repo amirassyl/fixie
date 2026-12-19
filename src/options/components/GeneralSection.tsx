@@ -75,6 +75,26 @@ export function GeneralSection({
           />
         </Row>
         <Row
+          title="Prompt coach"
+          desc={`On ChatGPT, Claude and Gemini, ${name} pauses prompts that hand over your thinking and suggests a better one.`}
+        >
+          <Toggle
+            checked={settings.coach.enabled}
+            label="Prompt coach"
+            onChange={(enabled) => void update((s) => ({ ...s, coach: { ...s.coach, enabled } }))}
+          />
+        </Row>
+        <Row
+          title="AI rewrites"
+          desc="Sends a paused prompt to Fixie's server and OpenAI to write the suggestion. Off: built-in suggestions, and nothing is sent."
+        >
+          <Toggle
+            checked={settings.coach.useAI}
+            label="AI rewrites"
+            onChange={(useAI) => void update((s) => ({ ...s, coach: { ...s.coach, useAI } }))}
+          />
+        </Row>
+        <Row
           title="Default pause"
           desc="Listed first in the popup and used by the quick-pause shortcut (Alt+Shift+P)."
         >

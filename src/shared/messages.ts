@@ -3,6 +3,7 @@ import {
   FOCUS_KINDS,
   type AchievementRecord,
   type CloseResult,
+  type CoachResult,
   type FocusKind,
   type FocusSnapshot,
   type Inventory,
@@ -20,7 +21,8 @@ export type ContentMessage =
   | { type: 'VISIBILITY_CHANGED'; visible: boolean }
   | { type: 'COUNTDOWN_ELAPSED' }
   | { type: 'REQUEST_CLOSE'; trigger: 'auto' | 'manual'; hasUnsavedInput: boolean }
-  | { type: 'SNOOZE_TAB' };
+  | { type: 'SNOOZE_TAB' }
+  | { type: 'COACH_REWRITE'; prompt: string };
 
 /** Messages sent by the popup and settings page. */
 export type UiMessage =
@@ -56,6 +58,7 @@ export interface ResponseMap {
   COUNTDOWN_ELAPSED: TabSync;
   REQUEST_CLOSE: CloseResult;
   SNOOZE_TAB: TabSync;
+  COACH_REWRITE: CoachResult;
   GET_STATUS: StatusSnapshot;
   SET_ENABLED: StatusSnapshot;
   SET_AUTO_CLOSE: StatusSnapshot;
@@ -90,6 +93,7 @@ const MESSAGE_TYPES: ReadonlySet<string> = new Set<MessageType>([
   'COUNTDOWN_ELAPSED',
   'REQUEST_CLOSE',
   'SNOOZE_TAB',
+  'COACH_REWRITE',
   'GET_STATUS',
   'SET_ENABLED',
   'SET_AUTO_CLOSE',
@@ -116,6 +120,7 @@ const CONTENT_TYPES: ReadonlySet<string> = new Set<MessageType>([
   'COUNTDOWN_ELAPSED',
   'REQUEST_CLOSE',
   'SNOOZE_TAB',
+  'COACH_REWRITE',
 ]);
 
 /** Structural validation for anything arriving over chrome.runtime messaging. */
@@ -133,6 +138,8 @@ export function isTablinMessage(value: unknown): value is TablinMessage {
         (msg.trigger === 'auto' || msg.trigger === 'manual') &&
         typeof msg.hasUnsavedInput === 'boolean'
       );
+    case 'COACH_REWRITE':
+      return typeof msg.prompt === 'string' && msg.prompt.length > 0;
     case 'SET_ENABLED':
     case 'SET_AUTO_CLOSE':
       return typeof msg.enabled === 'boolean';

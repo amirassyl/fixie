@@ -65,3 +65,6 @@ export const FOCUS_HISTORY_LIMIT = 500;
 export const ALARM_FOCUS_END = 'tablin:focus-end';
 export const ALARM_FOCUS_TICK = 'tablin:focus-tick';
 export const STORAGE_SCHEMA_VERSION = 2;
+
+/** Address of the coach server (server/). Empty = built-in rewrites only. */
+export const COACH_ENDPOINT = '';

@@ -104,6 +104,19 @@ export interface FocusSettings {
 
 export const SETTINGS_SCHEMA_VERSION = 2;
 
+export interface CoachSettings {
+  /** Pause answer-seeking prompts on chat sites and suggest a better one. */
+  enabled: boolean;
+  /** Send flagged prompts to the coach server; off = built-in rewrites only. */
+  useAI: boolean;
+}
+
+export type CoachResult =
+  | { ok: true; offloading: true; reason: string; rewrite: string }
+  | { ok: true; offloading: false }
+  /** Unavailable, slow or turned off: use the built-in rewrite. */
+  | { ok: false };
+
 export interface Settings {
   schemaVersion: 2;
   enabled: boolean;
@@ -117,6 +130,7 @@ export interface Settings {
   character: CharacterSettings;
   behavior: BehaviorSettings;
   focus: FocusSettings;
+  coach: CoachSettings;
   onboardingComplete: boolean;
 }
 

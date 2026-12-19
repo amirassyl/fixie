@@ -1,0 +1,108 @@
+/* The coach card, shown above the chat box. Shares tokens and buttons with overlay.css. */
+.fx-card {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--tb-bg);
+  border: 1px solid var(--tb-line);
+  box-shadow: var(--tb-shadow);
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 160ms ease,
+    transform 240ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.fx-card.fx-on {
+  opacity: 1;
+  transform: none;
+}
+.fx-card:focus {
+  outline: none;
+}
+.fx-buddy {
+  position: absolute;
+  left: 18px;
+  bottom: calc(100% - 13px);
+  pointer-events: none;
+  transform: translateX(-70px);
+  transition: transform 520ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.fx-card.fx-on .fx-buddy {
+  transform: none;
+}
+.fx-reason {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+.fx-label {
+  display: block;
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--tb-muted);
+}
+.fx-text {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 96px;
+  max-height: 220px;
+  margin: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--tb-line);
+  border-radius: 11px;
+  background: var(--tb-soft);
+  color: var(--tb-fg);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: none;
+}
+.fx-text:focus-visible {
+  outline: 2px solid var(--tb-accent, #e8772a);
+  outline-offset: 1px;
+}
+.fx-card[data-state='loading'] .fx-text {
+  color: var(--tb-muted);
+  animation: fx-wait 1.1s ease-in-out infinite alternate;
+}
+@keyframes fx-wait {
+  to {
+    opacity: 0.55;
+  }
+}
+.fx-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.fx-source {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--tb-muted);
+}
+.fx-row .tb-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.fx-card[data-state='notice'] .fx-label,
+.fx-card[data-state='notice'] .fx-text {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-card,
+  .fx-buddy {
+    transition: opacity 120ms linear;
+    transform: none;
+  }
+  .fx-card[data-state='loading'] .fx-text {
+    animation: none;
+  }
+}

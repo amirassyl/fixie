@@ -1,0 +1,15 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "fixie-coach",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": { "OPENAI_MODEL": "gpt-6-luna" },
+  "ratelimits": [
+    // Per network. Generous because a whole venue can share one IP address.
+    { "name": "PER_IP", "namespace_id": "7301", "simple": { "limit": 20, "period": 60 } },
+    // Everyone together, per Cloudflare location.
+    { "name": "GLOBAL", "namespace_id": "7302", "simple": { "limit": 60, "period": 60 } },
+  ],
+}

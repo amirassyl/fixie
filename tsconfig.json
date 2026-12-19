@@ -16,5 +16,13 @@
     "noEmit": true,
     "types": ["chrome", "vite/client", "node"]
   },
-  "include": ["src", "tests", "vite.config.ts", "vite.content.config.ts", "vitest.config.ts"]
+  "include": [
+    "src",
+    "server/src",
+    "tests",
+    "vite.config.ts",
+    "vite.content.config.ts",
+    "vite.coach.config.ts",
+    "vitest.config.ts"
+  ]
 }

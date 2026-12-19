@@ -27,10 +27,11 @@ export function AboutSection() {
           <div className="row-label">
             <span className="row-title">Privacy</span>
             <span className="row-desc">
-              Everything stays on this device: settings, counters, focus history, achievements, your
+              These stay on this device: settings, counters, focus history, achievements, your
               companion's wardrobe, and the last closed tab's address (kept for 10 minutes so you
-              can reopen it). There are no accounts, no analytics, no ads and no network requests.
-              Fixie only runs on the sites you enable.
+              can reopen it). There are no accounts, no analytics and no ads. With AI rewrites on, a
+              chatbot prompt that Fixie pauses is sent to Fixie's server and OpenAI to be rewritten.
+              Fixie's server doesn't store it. Prompts that aren't paused are never sent.
             </span>
           </div>
         </div>

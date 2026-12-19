@@ -7,7 +7,8 @@ Built at JAPAN BY CHOICE: Global Builders Hackathon (Beppu, December 19–20, 20
 ## Status
 
 - [x] Closes distracting tabs (from Tablin)
-- [ ] Rewrites answer-seeking chatbot prompts into ones that help you learn
+- [x] Pauses chatbot prompts that hand over your thinking and suggests a better one (ChatGPT,
+      Claude, Gemini; in English and Japanese)
 - [ ] Speeds up clearly each time you come back
 - [ ] New characters: dot, fairy frog, walking fish
 - [ ] Goal and thinking score
@@ -23,7 +24,20 @@ npm run build
 
 Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose `dist/`.
 
-Run all checks with `npm run check`.
+Run all checks with `npm run check`, and the real-Chrome tests with `npm run test:e2e` and
+`npm run test:e2e:coach`.
+
+## Prompt coach
+
+1. A quick check in the browser decides whether a prompt hands over the thinking. Everything else is
+   sent normally and goes nowhere else.
+2. A paused prompt goes to a small server ([server/](server/)), which asks the OpenAI API for a
+   better version. Fixie's server doesn't store it.
+3. You choose: use it, edit it, or send your own anyway.
+
+If the server is slow, unreachable or turned off in Settings, Fixie uses a built-in suggestion. The
+server address is `COACH_ENDPOINT` in `src/shared/constants.ts`; while it is empty, only built-in
+suggestions are used.
 
 ## Built on Tablin
 

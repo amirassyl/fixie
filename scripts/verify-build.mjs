@@ -25,8 +25,10 @@ const files = [
 ];
 for (const f of files) if (!existsSync(join(dist, f))) fail(`missing ${f}`);
 
-const content = readFileSync(join(dist, 'content-script.js'), 'utf8');
-if (/^\s*(import|export)\s/m.test(content)) fail('content-script.js contains ES module syntax');
+for (const script of manifest.content_scripts.flatMap((c) => c.js)) {
+  const content = readFileSync(join(dist, script), 'utf8');
+  if (/^\s*(import|export)\s/m.test(content)) fail(`${script} contains ES module syntax`);
+}
 
 for (const page of [manifest.action.default_popup, manifest.options_ui.page]) {
   const html = readFileSync(join(dist, page), 'utf8');
