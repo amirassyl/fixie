@@ -593,8 +593,9 @@ async function main() {
       message: 'character',
     });
     const popup = await extPage(browser, extId, 'popup/index.html');
-    await popup.waitForSelector('.btn-danger');
-    await popup.click('.btn-danger');
+    await popup.waitForSelector('.pause-toggle');
+    await popup.click('.pause-toggle');
+    await popup.click('.pause-buttons .btn:last-child');
     await popup.close();
     await page.bringToFront();
     await waitFor(async () => !(await overlayInfo(page)).hostFound, {
@@ -673,8 +674,6 @@ async function main() {
   await check('focus "Until I stop": counts up, keeps running, and ends on request', async () => {
     const popup = await extPage(browser, extId, 'popup/index.html');
     await popup.setViewport({ width: 380, height: 640 });
-    await popup.waitForSelector('.popup-tabs');
-    await popup.click('.popup-tabs button:nth-child(2)');
     await popup.waitForSelector('.focus-presets .chip');
     await popup.evaluate(() =>
       [...document.querySelectorAll('.focus-presets .chip')]
@@ -704,8 +703,6 @@ async function main() {
     async () => {
       const popup = await extPage(browser, extId, 'popup/index.html');
       await popup.setViewport({ width: 380, height: 640 });
-      await popup.waitForSelector('.popup-tabs');
-      await popup.click('.popup-tabs button:nth-child(2)');
       await popup.waitForSelector('.focus-presets .chip');
       const chips = await popup.$$('.focus-presets .chip');
       await chips[chips.length - 1].click();
@@ -733,7 +730,6 @@ async function main() {
       );
       const again = await extPage(browser, extId, 'popup/index.html');
       await again.waitForSelector('.tab-badge');
-      await again.click('.popup-tabs button:nth-child(2)');
       await again.waitForSelector('.focus-actions .btn');
       await again.click('.focus-actions .btn'); // Pause
       await waitFor(async () => (await msg({ type: 'FOCUS_GET' })).current?.status === 'paused', {
@@ -774,7 +770,6 @@ async function main() {
       const popup = await extPage(browser, extId, 'popup/index.html');
       await popup.setViewport({ width: 380, height: 640 });
       await popup.waitForSelector('.unlock-toast');
-      await popup.click('.popup-tabs button:nth-child(2)');
       await popup.waitForSelector('.focus-cheer');
       await sleep(700);
       await popup.screenshot({

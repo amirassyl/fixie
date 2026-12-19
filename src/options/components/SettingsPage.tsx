@@ -2,6 +2,7 @@ import { DELAY_MAX_SECONDS, DELAY_MIN_SECONDS } from '../../shared/constants';
 import { sendToWorker } from '../../shared/messages';
 import type { Settings } from '../../shared/types';
 import { DesignPicker } from '../../ui/components/DesignPicker';
+import { FocusPanel } from '../../ui/components/FocusPanel';
 import { NameInput } from '../../ui/components/NameInput';
 import { Row, Segmented, Slider, Toggle } from '../../ui/components/controls';
 import { useRecallDeck } from '../../ui/hooks';
@@ -37,6 +38,23 @@ export function SettingsPage({
 
   return (
     <>
+      <section id="focus" className="card" aria-label="Focus session">
+        <div className="focus-home">
+          <FocusPanel name={name} design={character.design} intensity={character.intensity} />
+          <p className="focus-where">
+            You can also start from the Fixie button in Chrome's toolbar (look under the puzzle
+            piece).
+          </p>
+        </div>
+        <Row title="Notify me when a session ends">
+          <Toggle
+            checked={settings.focus.notifications}
+            label="Session notifications"
+            onChange={(on) => void setNotifications(on)}
+          />
+        </Row>
+      </section>
+
       <Section id="character" title="Your character">
         <DesignPicker value={character.design} onChange={(design) => setChar({ design })} />
         <div className="card">
@@ -115,18 +133,6 @@ export function SettingsPage({
               checked={coach.recall}
               label="Recall questions"
               onChange={(recall) => setCoach({ recall })}
-            />
-          </Row>
-        </div>
-      </Section>
-
-      <Section id="focus" title="Focus sessions">
-        <div className="card">
-          <Row title="Notify me when a session ends" desc="Start sessions from Fixie's popup.">
-            <Toggle
-              checked={settings.focus.notifications}
-              label="Session notifications"
-              onChange={(on) => void setNotifications(on)}
             />
           </Row>
         </div>

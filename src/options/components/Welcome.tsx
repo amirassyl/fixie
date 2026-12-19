@@ -46,12 +46,10 @@ export function Welcome(props: { settings: Settings; update: SettingsUpdater; on
               type="button"
               role="radio"
               aria-checked={autoClose}
-              className="mode-choice"
+              className="mode-choice suggested"
               onClick={() => setAutoClose(true)}
             >
-              <span className="mode-title">
-                Close the tab <span className="pill">Recommended</span>
-              </span>
+              <span className="mode-title">Close the tab</span>
               <span className="row-desc">
                 You're back to work without having to decide. Press Esc to keep a tab. Pinned tabs,
                 tabs playing audio and tabs with typed text stay open.
@@ -68,17 +66,16 @@ export function Welcome(props: { settings: Settings; update: SettingsUpdater; on
               <span className="row-desc">You close each tab yourself.</span>
             </button>
           </div>
-          <p className="note">
-            <strong>What Fixie can access:</strong> the distracting sites, and ChatGPT, Claude and
-            Gemini. Prompts Fixie pauses are sent to our server and OpenAI to be rewritten. Other
-            prompts never leave your browser, and you can turn this off in Settings.
+          <p className="access">
+            Fixie works on the distracting sites, ChatGPT, Claude and Gemini. Only prompts it pauses
+            are sent, to our server and OpenAI. You can turn that off in Settings.
           </p>
           <div className="welcome-nav">
             <button type="button" className="btn btn-ghost" onClick={() => setStep(0)}>
               Back
             </button>
             <button type="button" className="btn btn-lg" onClick={() => void finish()}>
-              Start focusing
+              Done
             </button>
           </div>
         </>

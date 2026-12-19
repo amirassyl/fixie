@@ -1,8 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import type { CharacterState } from '../../character/CharacterStateMachine';
+import { useState } from 'react';
 import {
-  BREAK_MINUTES_MAX,
-  BREAK_MINUTES_MIN,
   FOCUS_MINUTES_MAX,
   FOCUS_MINUTES_MIN,
   FOCUS_PRESETS_MINUTES,
@@ -14,7 +11,6 @@ import type { AnimationIntensity, CharacterDesignId, FocusKind } from '../../sha
 import { formatClock, formatMinutes, useFocus } from '../hooks';
 import { CharacterPreview } from './CharacterPreview';
 import { FocusRing } from './FocusRing';
-import { FlameIcon } from './Icons';
 
 const KIND_LABEL: Record<FocusKind, string> = {
   focus: 'Focusing',
@@ -22,49 +18,24 @@ const KIND_LABEL: Record<FocusKind, string> = {
   longBreak: 'Long break',
 };
 
-type Mode = 'focus' | 'break';
-
+/** Start, follow and finish a focus session. Breaks are offered when one ends. */
 export function FocusPanel(props: {
-  variant: 'compact' | 'full';
   name: string;
   design: CharacterDesignId;
   intensity?: AnimationIntensity;
 }) {
   const { snap, setSnap } = useFocus(1000);
-  const [mode, setMode] = useState<Mode>('focus');
   const [preset, setPreset] = useState<number | 'custom' | 'open' | null>(null);
   const [custom, setCustom] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [cheer, setCheer] = useState(false);
-  const cheerTimer = useRef<ReturnType<typeof setTimeout>>();
-  const full = props.variant === 'full';
-
-  useEffect(() => () => clearTimeout(cheerTimer.current), []);
 
   if (!snap) return <div className="focus-loading">Loading focus…</div>;
 
   const s = snap.settings;
   const current = snap.current;
-  const breakPresets = [s.shortBreakMinutes, s.longBreakMinutes];
-  const presets: readonly number[] = mode === 'focus' ? FOCUS_PRESETS_MINUTES : breakPresets;
-  const defaultMinutes =
-    mode === 'focus'
-      ? s.focusMinutes
-      : snap.nextBreak === 'longBreak'
-        ? s.longBreakMinutes
-        : s.shortBreakMinutes;
-  const selected = preset ?? defaultMinutes;
-  const limits =
-    mode === 'focus'
-      ? [FOCUS_MINUTES_MIN, FOCUS_MINUTES_MAX]
-      : [BREAK_MINUTES_MIN, BREAK_MINUTES_MAX];
-
-  const celebrate = (ms = 1400) => {
-    setCheer(true);
-    clearTimeout(cheerTimer.current);
-    cheerTimer.current = setTimeout(() => setCheer(false), ms);
-  };
+  const presets = [...new Set([...FOCUS_PRESETS_MINUTES, s.focusMinutes])].sort((a, b) => a - b);
+  const selected = preset ?? s.focusMinutes;
 
   async function run<T>(fn: () => Promise<T>): Promise<T | undefined> {
     setBusy(true);
@@ -75,31 +46,20 @@ export function FocusPanel(props: {
     }
   }
 
-  const start = async (kind?: FocusKind, minutesOverride?: number) => {
-    const openEnded = minutesOverride === undefined && mode === 'focus' && selected === 'open';
+  const start = async (kind: FocusKind = 'focus', minutesOverride?: number) => {
+    const openEnded = minutesOverride === undefined && selected === 'open';
     let minutes = minutesOverride;
-    if (minutes === undefined && !openEnded) {
-      if (selected === 'custom') {
-        const parsed = parseMinutes(custom, limits[0]!, limits[1]!);
-        if (!parsed.ok) {
-          setError(parsed.error);
-          return;
-        }
-        minutes = parsed.value;
-      } else if (selected !== 'open') {
-        minutes = selected;
+    if (minutes === undefined && selected === 'custom') {
+      const parsed = parseMinutes(custom, FOCUS_MINUTES_MIN, FOCUS_MINUTES_MAX);
+      if (!parsed.ok) {
+        setError(parsed.error);
+        return;
       }
+      minutes = parsed.value;
+    } else if (minutes === undefined && selected !== 'open' && selected !== 'custom') {
+      minutes = selected;
     }
-    const k: FocusKind =
-      kind ??
-      (mode === 'focus'
-        ? 'focus'
-        : minutes === s.longBreakMinutes && minutes !== s.shortBreakMinutes
-          ? 'longBreak'
-          : 'shortBreak');
-    const result = await run(() =>
-      sendToWorker({ type: 'FOCUS_START', kind: k, minutes, openEnded }),
-    );
+    const result = await run(() => sendToWorker({ type: 'FOCUS_START', kind, minutes, openEnded }));
     if (result && 'ok' in result) {
       setError(result.error);
       return;
@@ -107,7 +67,6 @@ export function FocusPanel(props: {
     if (result) {
       setSnap(result);
       setError(null);
-      celebrate();
     }
   };
 
@@ -116,31 +75,8 @@ export function FocusPanel(props: {
     if (result) setSnap(result);
   };
 
-  // ---- character state ----
-  let charState: CharacterState = 'idle';
-  if (snap.celebrate || cheer) charState = 'celebrating';
-  else if (current?.status === 'running')
-    charState = current.kind === 'focus' ? 'sleeping' : 'idle';
-
-  const ringSize = full ? 248 : 168;
   // Open-ended sessions have no end to fill toward, so the ring is simply full.
   const progress = !current ? 0 : current.open ? 1 : 1 - snap.remainingMs / current.durationMs;
-  const streak = snap.streak;
-
-  const streakLine = (
-    <div className={`streak-line ${streak.current > 0 ? 'on' : ''}`}>
-      <FlameIcon size={15} />
-      {streak.current > 0 ? (
-        <span>
-          <strong>{streak.current}-day streak</strong>
-          {streak.todayDone ? ' · today done' : ' · focus today to keep it going'}
-        </span>
-      ) : (
-        <span>Complete a 5+ minute session to start a streak</span>
-      )}
-    </div>
-  );
-
   // ---- completion celebration ----
   if (snap.celebrate) {
     const c = snap.celebrate;
@@ -148,11 +84,11 @@ export function FocusPanel(props: {
     const wasFocus = c.kind === 'focus';
     const nextBreak = snap.nextBreak;
     return (
-      <div className={`focus-panel ${props.variant} celebrating`} aria-live="polite">
+      <div className="focus-panel celebrating" aria-live="polite">
         <div className="focus-character">
           <CharacterPreview
             design={props.design}
-            size={full ? 150 : 96}
+            size={96}
             state="celebrating"
             intensity={props.intensity}
             name={props.name}
@@ -166,7 +102,6 @@ export function FocusPanel(props: {
             ? `${formatMinutes(minutes)} of focus, logged.`
             : `${props.name} is ready when you are.`}
         </p>
-        {wasFocus && streakLine}
         <div className="focus-actions">
           {wasFocus ? (
             <button
@@ -211,24 +146,9 @@ export function FocusPanel(props: {
   if (current) {
     const isFocus = current.kind === 'focus';
     return (
-      <div className={`focus-panel ${props.variant} active`}>
-        <FocusRing
-          progress={progress}
-          size={ringSize}
-          stroke={full ? 10 : 7}
-          tone={isFocus ? 'focus' : 'break'}
-        >
+      <div className="focus-panel active">
+        <FocusRing progress={progress} size={150} stroke={7} tone={isFocus ? 'focus' : 'break'}>
           <div className="focus-ring-inner">
-            {full && (
-              <CharacterPreview
-                design={props.design}
-                size={96}
-                state={charState}
-                intensity={props.intensity}
-                name={props.name}
-                onClick={() => celebrate(900)}
-              />
-            )}
             <span className="focus-time" role="timer" aria-live="off">
               {formatClock(snap.clockMs)}
             </span>
@@ -237,17 +157,15 @@ export function FocusPanel(props: {
             </span>
           </div>
         </FocusRing>
-        {!full && (
-          <p className="focus-sub">
-            {isFocus
-              ? current.status === 'paused'
-                ? `${props.name} is waiting for you.`
-                : current.open
-                  ? `${props.name} keeps watch until you stop.`
-                  : `${props.name} is keeping watch quietly.`
-              : 'Stretch, sip some water, look away from the screen.'}
-          </p>
-        )}
+        <p className="focus-sub">
+          {isFocus
+            ? current.status === 'paused'
+              ? `${props.name} is waiting for you.`
+              : current.open
+                ? `${props.name} keeps watch until you stop.`
+                : `${props.name} is keeping watch quietly.`
+            : 'Stretch, sip some water, look away from the screen.'}
+        </p>
         <div className="focus-actions">
           {current.status === 'running' ? (
             <button
@@ -277,130 +195,70 @@ export function FocusPanel(props: {
             {isFocus ? 'End session' : 'End break'}
           </button>
         </div>
-        {full && streakLine}
       </div>
     );
   }
 
   // ---- idle: choose & start ----
+  const pick = (choice: typeof preset) => {
+    setPreset(choice);
+    setError(null);
+  };
+  const chip = (choice: number | 'open' | 'custom', label: string) => (
+    <button
+      key={choice}
+      type="button"
+      role="radio"
+      className="chip"
+      aria-checked={selected === choice}
+      onClick={() => pick(choice)}
+    >
+      {label}
+    </button>
+  );
+  const length =
+    selected === 'open' ? ' until I stop' : selected === 'custom' ? '' : ` for ${selected} min`;
+
   return (
-    <div className={`focus-panel ${props.variant} idle`}>
-      {full ? (
-        <div className="focus-character">
-          <CharacterPreview
-            design={props.design}
-            size={150}
-            state={charState}
-            intensity={props.intensity}
-            name={props.name}
-            onClick={() => celebrate(900)}
-          />
-        </div>
-      ) : null}
-      <div className="segmented focus-mode" role="radiogroup" aria-label="Session type">
-        {(['focus', 'break'] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            role="radio"
-            aria-checked={mode === m}
-            onClick={() => {
-              setMode(m);
-              setPreset(null);
-              setError(null);
-            }}
-          >
-            {m === 'focus' ? 'Focus' : 'Break'}
-          </button>
-        ))}
-      </div>
-      <div className="focus-big-number" aria-hidden="true">
-        {selected === 'open' ? '∞' : selected === 'custom' ? custom || '—' : selected}
-        {selected !== 'open' && <span>min</span>}
-      </div>
-      <div
-        className="chips focus-presets"
-        role="radiogroup"
-        aria-label={mode === 'focus' ? 'Focus length' : 'Break length'}
-      >
-        {[...new Set(presets)].map((p, i) => (
-          <button
-            key={p}
-            type="button"
-            role="radio"
-            className="chip"
-            aria-checked={selected === p}
-            onClick={() => {
-              setPreset(p);
-              setError(null);
-            }}
-          >
-            {mode === 'break' ? `${i === 0 ? 'Short' : 'Long'} · ${p}m` : `${p}m`}
-          </button>
-        ))}
-        {mode === 'focus' && (
-          <button
-            type="button"
-            role="radio"
-            className="chip"
-            aria-checked={selected === 'open'}
-            onClick={() => {
-              setPreset('open');
-              setError(null);
-            }}
-          >
-            Until I stop
-          </button>
-        )}
-        <button
-          type="button"
-          role="radio"
-          className="chip"
-          aria-checked={selected === 'custom'}
-          onClick={() => setPreset('custom')}
-        >
-          Custom
-        </button>
+    <div className="focus-panel idle">
+      <h2 className="focus-title">Time to focus?</h2>
+      <div className="chips focus-presets" role="radiogroup" aria-label="Focus length">
+        {presets.map((m) => chip(m, `${m}m`))}
+        {chip('open', 'Until I stop')}
+        {chip('custom', 'Custom')}
       </div>
       {selected === 'custom' && (
-        <div className="custom-delay">
-          <label className="custom-delay-field">
-            <span>Length</span>
-            <input
-              className="text-input stepper-input boxed"
-              inputMode="numeric"
-              autoFocus
-              value={custom}
-              aria-invalid={error ? true : undefined}
-              aria-label="Custom length in minutes"
-              onChange={(e) => {
-                setCustom(e.target.value);
-                const parsed = parseMinutes(e.target.value, limits[0]!, limits[1]!);
-                setError(parsed.ok ? null : parsed.error);
-              }}
-              onKeyDown={(e) => e.key === 'Enter' && void start()}
-            />
-            <span className="unit">minutes</span>
-          </label>
-          <span className={`field-hint ${error ? 'error' : ''}`} role={error ? 'alert' : undefined}>
-            {error ?? `${limits[0]}–${limits[1]} minutes.`}
-          </span>
-        </div>
+        <label className="custom-delay-field focus-custom">
+          <input
+            className="text-input stepper-input boxed"
+            inputMode="numeric"
+            autoFocus
+            value={custom}
+            aria-invalid={error ? true : undefined}
+            aria-label="Custom length in minutes"
+            onChange={(e) => {
+              setCustom(e.target.value);
+              const parsed = parseMinutes(e.target.value, FOCUS_MINUTES_MIN, FOCUS_MINUTES_MAX);
+              setError(parsed.ok ? null : parsed.error);
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && void start()}
+          />
+          <span className="unit">minutes</span>
+        </label>
       )}
-      {error && selected !== 'custom' && <p className="field-hint error">{error}</p>}
+      {error && (
+        <p className="field-hint error" role="alert">
+          {error}
+        </p>
+      )}
       <button
         type="button"
         className="btn btn-block btn-lg"
         disabled={busy}
         onClick={() => void start()}
       >
-        {mode === 'focus' ? 'Start focus' : 'Start break'}
+        Focus{length}
       </button>
-      {streakLine}
-      <p className="focus-today">
-        Today: {formatMinutes(snap.today.focusMinutes)} focused · {snap.today.focusSessions} session
-        {snap.today.focusSessions === 1 ? '' : 's'}
-      </p>
     </div>
   );
 }

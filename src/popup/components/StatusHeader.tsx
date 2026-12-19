@@ -61,7 +61,7 @@ export function StatusHeader(props: {
       <div className="stage hero-stage">
         <CharacterPreview
           design={status.character.design}
-          size={84}
+          size={64}
           state={state}
           intensity={status.character.intensity}
           name={status.character.name}
@@ -86,7 +86,6 @@ export function StatusHeader(props: {
           />
           {line.text}
         </p>
-        <span className="pill mode-pill">{status.autoClose ? 'Auto-close on' : 'Nudge mode'}</span>
       </div>
     </header>
   );

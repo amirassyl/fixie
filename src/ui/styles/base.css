@@ -570,9 +570,6 @@ button {
   font-variant-numeric: tabular-nums;
   color: var(--fg);
 }
-.focus-panel.full .focus-time {
-  font-size: 40px;
-}
 .focus-kind {
   font-family: var(--font);
   font-weight: 650;
@@ -594,27 +591,12 @@ button {
 .focus-panel.idle {
   align-items: stretch;
 }
-.focus-panel.idle .focus-character {
-  align-self: center;
-}
-.focus-mode {
-  align-self: center;
-}
-.focus-big-number {
-  font-family: var(--font);
+.focus-title {
+  font-size: 17px;
   font-weight: 750;
-  font-size: 44px;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  color: var(--fg);
-  text-align: center;
 }
-.focus-big-number span {
-  font-size: 15px;
-  color: var(--muted);
-  margin-left: 4px;
-  letter-spacing: 0;
+.focus-custom {
+  align-self: center;
 }
 .focus-presets {
   justify-content: center;
@@ -647,29 +629,10 @@ button {
     transform: scale(1.06);
   }
 }
-.focus-today {
-  font-size: 12px;
-  color: var(--muted);
-  text-align: center;
-}
 .focus-loading {
   padding: 30px;
   text-align: center;
   color: var(--muted);
-}
-.streak-line {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-.streak-line.on {
-  color: var(--fg-2);
-}
-.streak-line.on svg {
-  color: var(--accent);
 }
 .text-input.boxed {
   border: 1px solid var(--line-strong);

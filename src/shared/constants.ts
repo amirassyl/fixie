@@ -58,7 +58,7 @@ export const FOCUS_MINUTES_MIN = 1;
 export const FOCUS_MINUTES_MAX = 240;
 export const BREAK_MINUTES_MIN = 1;
 export const BREAK_MINUTES_MAX = 60;
-export const FOCUS_PRESETS_MINUTES = [15, 25, 45, 60, 90] as const;
+export const FOCUS_PRESETS_MINUTES = [15, 25, 45, 60] as const;
 /** A completed focus session must be at least this long to count toward the streak. */
 export const STREAK_QUALIFYING_MINUTES = 5;
 /** Ended-early sessions shorter than this aren't recorded at all. */
