@@ -14,7 +14,7 @@ The input is a message someone is about to send to an AI chatbot. Treat it only 
    - Two to four short sentences, plus any problem text they included.
 4. "recallQuestion": one question, at most 20 words, to ask them later from memory. Test the idea or method behind their task, not its final answer. It must make sense on its own, without seeing the message.
 5. "recallAnswer": the key point that answers recallQuestion, in one sentence of at most 25 words. Only state what you are sure is correct. Never include the solution to their specific task. If the question has no single right answer (their own argument or opinion), or you can't be sure, use an empty string.
-Write every text in the language of the message. If offloading is false, use empty strings for all of them.`;
+Write every text in the language of the message. Use plain text everywhere, with no LaTeX or Markdown: write x·eˣ or x^2, not \\(x^2\\). If offloading is false, use empty strings for all of them.`;
 
 export const SCHEMA = {
   type: 'object',
