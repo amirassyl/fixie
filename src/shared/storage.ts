@@ -1,3 +1,4 @@
+import { validateDeck } from '../recall/deck';
 import { validateAchievements } from './achievements';
 import { STORAGE_SCHEMA_VERSION } from './constants';
 import { validateInventory } from './cosmetics';
@@ -14,6 +15,7 @@ import {
   type LastClosedTab,
   type OpenFocus,
   type PauseState,
+  type RecallItem,
   type Settings,
   type Stats,
   type TabRecord,
@@ -45,6 +47,8 @@ export const LOCAL_KEYS = {
   coachEndpoint: 'coachEndpoint',
   /** Copy of the current pause (including session pauses) for the coach script. */
   coachPause: 'coachPause',
+  /** Questions about earlier work, asked again when the person drifts. */
+  recall: 'recall',
 } as const;
 
 /** chrome.storage.session — survives worker suspension, cleared when the browser quits. */
@@ -285,6 +289,14 @@ export class TablinStore {
 
   async setUnseenUnlocks(events: UnlockEvent[]): Promise<void> {
     await this.local.set({ [LOCAL_KEYS.unseenUnlocks]: events.slice(-20) });
+  }
+
+  async getRecall(): Promise<RecallItem[]> {
+    return validateDeck(await this.getOne(this.local, LOCAL_KEYS.recall));
+  }
+
+  async setRecall(deck: RecallItem[]): Promise<void> {
+    await this.local.set({ [LOCAL_KEYS.recall]: deck });
   }
 
   async getSchemaVersion(): Promise<number> {

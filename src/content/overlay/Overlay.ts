@@ -20,6 +20,8 @@ export interface OverlayCallbacks {
   /** "Not now" / "Keep this tab" / Esc. */
   onSnooze(): void;
   onRequestClose(trigger: 'auto' | 'manual'): Promise<CloseResult>;
+  /** The person said whether they remembered. */
+  onRecall(id: string, got: boolean): void;
   /** The overlay finished leaving and removed itself. */
   onGone(): void;
 }
@@ -74,7 +76,11 @@ const REFUSAL_COPY: Partial<Record<Extract<CloseResult, { ok: false }>['reason']
   'unsaved-input': "You've typed something here. {name} won't risk closing it.",
 };
 
-type Phase = 'approach' | 'countdown' | 'nudge' | 'notice' | 'leaving';
+/** An ignored question gives way to the usual close or nudge, so it can't be used to stall. */
+const RECALL_WAIT_MS = 20_000;
+const RECALL_THANKS_MS = 1300;
+
+type Phase = 'approach' | 'recall' | 'countdown' | 'nudge' | 'notice' | 'leaving';
 
 export class Overlay {
   readonly host: HTMLElement;
@@ -92,6 +98,9 @@ export class Overlay {
   private countdownRaf = 0;
   private clickTimer: ReturnType<typeof setTimeout> | undefined;
   private sleepTimer: ReturnType<typeof setTimeout> | undefined;
+  private recallTimer: ReturnType<typeof setTimeout> | undefined;
+  /** One question per appearance, even if the character is dragged away and returns. */
+  private recallDone = false;
   private charPos: Vec = { x: 0, y: 0 };
   private readonly win: Window;
 
@@ -137,7 +146,7 @@ export class Overlay {
     ]);
     this.bubble = h(doc, 'div', {
       class: 'tb-bubble',
-      attrs: { role: 'dialog', 'aria-live': 'polite' },
+      attrs: { role: 'dialog', 'aria-live': 'polite', tabindex: '-1' },
     });
     this.live = h(doc, 'div', { class: 'tb-sr', attrs: { 'aria-live': 'assertive' } });
     this.layer.append(this.exit, this.chip, this.bubble, this.live);
@@ -258,10 +267,82 @@ export class Overlay {
     this.exitHint.classList.remove('tb-show');
     this.exit.classList.remove('tb-pulse');
     this.exit.classList.add('tb-pressed');
+    if (this.plan.recall && !this.recallDone) this.showRecall(this.plan.recall);
+    else this.proceed();
+  }
+
+  /** What the character came for: close the tab, or ask to. */
+  private proceed(): void {
+    this.recallDone = true;
     if (!this.plan.autoClose) this.showNudge();
     else if (this.plan.closeTimerSeconds > 0)
       this.startCountdown(this.plan.closeTimerSeconds * 1000);
     else this.clickClose();
+  }
+
+  /** Ask about earlier work first; carry on after an answer, a skip, or no reply. */
+  private showRecall(recall: NonNullable<ApproachPlan['recall']>): void {
+    this.phase = 'recall';
+    this.character.setParkedState('idle');
+    const button = (text: string, ghost: boolean, onClick: () => void) => {
+      const b = h(this.doc, 'button', {
+        class: ghost ? 'tb-btn tb-ghost' : 'tb-btn',
+        text,
+        attrs: { type: 'button' },
+      });
+      b.addEventListener('click', () => {
+        if (this.phase === 'recall') onClick();
+      });
+      return b;
+    };
+    const wait = (ms: number) => {
+      clearTimeout(this.recallTimer);
+      this.recallTimer = setTimeout(() => {
+        if (this.phase !== 'recall') return;
+        this.hideBubble();
+        this.proceed();
+      }, ms);
+    };
+    const finish = (got: boolean) => {
+      this.recallDone = true;
+      this.callbacks.onRecall(recall.id, got);
+      const thanks = got
+        ? "Nice, it's sticking. I'll ask again later."
+        : "That's fine. I'll ask again soon.";
+      this.showBubble([h(this.doc, 'p', { class: 'tb-title tb-flush', text: thanks })]);
+      if (got) this.character.setParkedState('celebrating');
+      wait(RECALL_THANKS_MS);
+    };
+    const ask = [
+      h(this.doc, 'p', { class: 'tb-label', text: 'Quick recall' }),
+      h(this.doc, 'p', { class: 'tb-title', text: recall.question }),
+    ];
+    const actions = (...buttons: HTMLElement[]) =>
+      h(this.doc, 'div', { class: 'tb-actions' }, buttons);
+    const grades = [
+      button('Not yet', true, () => finish(false)),
+      button('Got it', false, () => finish(true)),
+    ];
+    const skip = button('Skip', true, () => wait(0));
+    const show = button('Show key point', false, () => {
+      const answer = h(this.doc, 'p', { class: 'tb-answer', text: recall.answer });
+      this.showBubble([...ask, answer, actions(...grades)]);
+      // Keep keyboard focus here without arming a button for a held-down Enter.
+      this.bubble.focus({ preventScroll: true });
+      wait(RECALL_WAIT_MS);
+    });
+    if (recall.answer) {
+      const hint = 'Answer in your head first, then check.';
+      this.showBubble([
+        ...ask,
+        h(this.doc, 'p', { class: 'tb-body', text: hint }),
+        actions(skip, show),
+      ]);
+    } else {
+      this.showBubble([...ask, actions(skip, ...grades)]);
+    }
+    this.announce(`Quick recall. ${recall.question}`);
+    wait(RECALL_WAIT_MS);
   }
 
   /** The user grabbed the character: abandon any countdown; it will try again on arrival. */
@@ -279,6 +360,7 @@ export class Overlay {
     cancelAnimationFrame(this.countdownRaf);
     clearTimeout(this.clickTimer);
     clearTimeout(this.sleepTimer);
+    clearTimeout(this.recallTimer);
   }
 
   /** Close timer set to 0: the character presses the X as soon as it gets there. */

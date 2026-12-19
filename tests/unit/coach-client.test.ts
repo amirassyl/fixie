@@ -17,6 +17,16 @@ describe('requestCoaching', () => {
     expect(JSON.parse(String(f.mock.calls[0]![1]!.body))).toEqual({ prompt: 'solve this' });
   });
 
+  it('passes on the recall question when the server sends one', async () => {
+    const body = { offloading: true, reason: 'a', rewrite: 'b' };
+    const asked = respond({ ...body, recallQuestion: ' Which? ', recallAnswer: '' });
+    expect(await requestCoaching(URL_OK, 'x', asked)).toMatchObject({
+      recall: { question: 'Which?', answer: '' },
+    });
+    const none = respond({ ...body, recallQuestion: '', recallAnswer: '' });
+    expect(await requestCoaching(URL_OK, 'x', none)).not.toHaveProperty('recall');
+  });
+
   it('passes on "this prompt is fine"', async () => {
     const f = respond({ offloading: false, reason: '', rewrite: '' });
     expect(await requestCoaching(URL_OK, 'x', f)).toEqual({ ok: true, offloading: false });

@@ -38,7 +38,13 @@ const openai = (coaching: unknown, status = 200) => {
   vi.stubGlobal('fetch', f);
   return f;
 };
-const good = { offloading: true, reason: 'Why', rewrite: 'Better' };
+const good = {
+  offloading: true,
+  reason: 'Why',
+  rewrite: 'Better',
+  recallQuestion: 'Which method?',
+  recallAnswer: 'This one.',
+};
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -93,6 +99,12 @@ describe('coach server', () => {
     expect(JSON.stringify(log.mock.calls)).not.toContain('my secret');
     openai({ offloading: true, reason: '', rewrite: '' });
     expect((await server.fetch(request({ prompt: 'x' }), env())).status).toBe(502);
+  });
+
+  it('still returns the rewrite when the recall question is missing', async () => {
+    openai({ offloading: true, reason: 'Why', rewrite: 'Better' });
+    const res = await server.fetch(request({ prompt: 'x' }), env());
+    expect(await res.json()).toEqual({ ...good, recallQuestion: '', recallAnswer: '' });
   });
 
   it('exports only the handler, or Cloudflare refuses to start it', () => {

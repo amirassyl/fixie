@@ -81,7 +81,7 @@ export function defaultSettings(): Settings {
     character: { ...DEFAULT_CHARACTER },
     behavior: { ...DEFAULT_BEHAVIOR },
     focus: { ...DEFAULT_FOCUS },
-    coach: { enabled: true, useAI: true },
+    coach: { enabled: true, useAI: true, recall: true },
     onboardingComplete: false,
   };
 }
@@ -310,6 +310,7 @@ export function validateSettings(raw: unknown): Settings {
     coach: {
       enabled: bool(coach.enabled, d.coach.enabled),
       useAI: bool(coach.useAI, d.coach.useAI),
+      recall: bool(coach.recall, d.coach.recall),
     },
     focus: {
       focusMinutes: num(

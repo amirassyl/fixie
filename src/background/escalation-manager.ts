@@ -9,6 +9,7 @@ import type {
   ApproachPlan,
   CharacterColor,
   Equipped,
+  RecallItem,
   BehaviorSettings,
   EscalationCurve,
   EscalationState,
@@ -105,6 +106,7 @@ export interface PlanExtras {
   color?: CharacterColor;
   cosmetics?: Equipped;
   focusActive?: boolean;
+  recall?: RecallItem | null;
 }
 
 export function buildPlan(
@@ -130,6 +132,9 @@ export function buildPlan(
     character: { ...character, color: extras.color ?? character.color },
     cosmetics: { ...(extras.cosmetics ?? EMPTY_EQUIPPED) },
     focusActive,
+    recall: extras.recall
+      ? { id: extras.recall.id, question: extras.recall.question, answer: extras.recall.answer }
+      : null,
     behavior: {
       slingshotEnabled: behavior.slingshotEnabled,
       soundEnabled: behavior.soundEnabled,

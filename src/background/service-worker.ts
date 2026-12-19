@@ -27,12 +27,14 @@ import type {
   CoachResult,
   FocusHistoryEntry,
   PauseState,
+  RecallNote,
   Settings,
   UnlockEvent,
 } from '../shared/types';
 import { matchPatternsFor } from '../detection/website-detector';
 import { CHAT_MATCH_PATTERNS, chatSiteFor } from '../coach/chat-sites';
 import { requestCoaching } from '../coach/coach-client';
+import { addNote, cleanNote, grade } from '../recall/deck';
 import { DistractionManager } from './distraction-manager';
 import { FocusManager } from './focus-manager';
 import { completionMessage } from '../shared/focus-messages';
@@ -182,6 +184,15 @@ async function coachRewrite(prompt: string, senderUrl?: string): Promise<CoachRe
   return requestCoaching(typeof override === 'string' ? override : COACH_ENDPOINT, prompt);
 }
 
+/** Keeps a question about what the person just worked on. Only chat pages may add one. */
+async function saveRecall(raw: RecallNote, senderUrl?: string): Promise<{ ok: boolean }> {
+  if (!senderUrl || !chatSiteFor(new URL(senderUrl).hostname)) return { ok: false };
+  const note = cleanNote(raw);
+  if (!note || !(await store.getSettings()).coach.recall) return { ok: false };
+  await store.setRecall(addNote(await store.getRecall(), note, crypto.randomUUID(), Date.now()));
+  return { ok: true };
+}
+
 // ---------------------------------------------------------------------------
 // Messaging
 
@@ -192,6 +203,17 @@ const handlers: Handlers = {
   REQUEST_CLOSE: (msg, s) => distraction.requestClose(s.tabId!, msg.trigger, msg.hasUnsavedInput),
   SNOOZE_TAB: (_msg, s) => distraction.snoozeTab(s.tabId!),
   COACH_REWRITE: (msg, s) => coachRewrite(msg.prompt, s.url),
+  RECALL_SAVE: (msg, s) => serial.run(() => saveRecall(msg, s.url)),
+  RECALL_GRADE: (msg) =>
+    serial.run(async () => {
+      await store.setRecall(grade(await store.getRecall(), msg.id, msg.got, Date.now()));
+      return { ok: true };
+    }),
+  RECALL_CLEAR: () =>
+    serial.run(async () => {
+      await store.setRecall([]);
+      return { ok: true };
+    }),
   GET_STATUS: () => distraction.status(),
   SET_ENABLED: (msg) => distraction.setEnabled(msg.enabled),
   SET_AUTO_CLOSE: (msg) => distraction.setAutoClose(msg.enabled),

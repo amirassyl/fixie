@@ -6,6 +6,7 @@ import {
   SNOOZE_MS,
 } from '../shared/constants';
 import { matchSite } from '../detection/website-detector';
+import { nextDue } from '../recall/deck';
 import { ACHIEVEMENTS } from '../shared/achievements';
 import { effectiveColor, effectiveEquipped } from '../shared/cosmetics';
 import { baseDelayMs, siteDelaySeconds } from '../shared/settings';
@@ -19,6 +20,7 @@ import type {
   LastClosedTab,
   PauseMode,
   PauseState,
+  RecallItem,
   Settings,
   SiteRule,
   StatusSnapshot,
@@ -63,6 +65,8 @@ interface Ctx {
   relaxing: boolean;
   focus: FocusState;
   inventory: Inventory;
+  /** The question to ask next, if one is due. */
+  recall: RecallItem | null;
   tabs: Record<string, TabRecord>;
   session: WatchSession;
   outbox: Map<number, TabSync>;
@@ -102,11 +106,12 @@ export class DistractionManager {
 
   private async load(): Promise<Ctx> {
     const now = this.clock.now();
-    const [settings, tabs, focus, inventory] = await Promise.all([
+    const [settings, tabs, focus, inventory, deck] = await Promise.all([
       this.store.getSettings(),
       this.store.getTabs(),
       this.store.getFocus(),
       this.store.getInventory(),
+      this.store.getRecall(),
     ]);
     const pause = await this.activePause(now);
     const session = await this.ensureSession(now);
@@ -120,6 +125,7 @@ export class DistractionManager {
       relaxing,
       focus,
       inventory,
+      recall: settings.coach.recall ? nextDue(deck, now) : null,
       tabs,
       session,
       outbox: new Map(),
@@ -195,6 +201,7 @@ export class DistractionManager {
           plan: buildPlan(rec.level, ctx.settings, site?.name ?? 'This site', {
             color: effectiveColor(ctx.settings, ctx.inventory),
             cosmetics: effectiveEquipped(ctx.inventory),
+            recall: ctx.recall,
             focusActive:
               ctx.focus.current?.kind === 'focus' && ctx.focus.current.status === 'running',
           }),

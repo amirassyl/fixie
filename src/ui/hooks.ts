@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { validateDeck } from '../recall/deck';
 import { sendToWorker, type ProgressSnapshot } from '../shared/messages';
 import { LOCAL_KEYS, loadSettings, saveSettings } from '../shared/storage';
 import type { FocusSnapshot, Settings, StatusSnapshot } from '../shared/types';
@@ -29,6 +30,22 @@ export function useSettings() {
   }, []);
 
   return { settings, update };
+}
+
+/** How many recall questions are saved in this browser. */
+export function useRecallCount(): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    const show = (raw: unknown) => setCount(validateDeck(raw).length);
+    void chrome.storage.local.get([LOCAL_KEYS.recall]).then((r) => show(r[LOCAL_KEYS.recall]));
+    const onChange = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      const deck = changes[LOCAL_KEYS.recall];
+      if (area === 'local' && deck) show(deck.newValue);
+    };
+    chrome.storage.onChanged.addListener(onChange);
+    return () => chrome.storage.onChanged.removeListener(onChange);
+  }, []);
+  return count;
 }
 
 /** Polls the worker for status while the view is open (for live countdowns). */

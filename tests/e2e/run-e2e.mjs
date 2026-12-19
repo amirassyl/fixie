@@ -328,7 +328,69 @@ async function main() {
     await yt.close();
   });
 
+  const setDeck = (items) => inExt(ext, (recall) => chrome.storage.local.set({ recall }), items);
+  const getDeck = () =>
+    inExt(ext, async () => (await chrome.storage.local.get('recall')).recall ?? []);
+  const question = (id, answer) => ({
+    id,
+    question: 'Which method fits x·eˣ, and why?',
+    answer,
+    createdAt: 1,
+    dueAt: 1,
+    streak: 0,
+  });
+  const bubble = (page, pattern) =>
+    waitFor(
+      async () => {
+        const i = await overlayInfo(page);
+        return pattern.test(i.bubble ?? '') ? i : null;
+      },
+      { timeout: 30000, message: String(pattern) },
+    );
+
+  await check('recall: asks first, hides the key point until asked, then nudges', async () => {
+    await setDeck([question('q1', 'Integration by parts, because x gets simpler.')]);
+    const page = await openSite(browser, 'https://www.youtube.com/watch?v=recall');
+    const asked = await bubble(page, /Which method/);
+    assert(!/Integration by parts/.test(asked.bubble), 'key point hidden at first');
+    await sleep(450);
+    await page.screenshot({ path: join(shots, 'recall-question.png') });
+    await clickButton(page, 'Show key point');
+    await bubble(page, /Integration by parts/);
+    await sleep(300);
+    await page.screenshot({ path: join(shots, 'recall-answer.png') });
+    await clickButton(page, 'Got it');
+    await bubble(page, /time to focus/);
+    const [item] = await getDeck();
+    assert(item.streak === 1, `streak ${item.streak}`);
+    assert(item.dueAt > Date.now() + 23 * 3600_000, 'comes back tomorrow');
+    await page.close();
+  });
+
   await setSettings(ext, { autoClose: true, closeTimerSeconds: 0 });
+
+  await check('recall: "Not yet" still closes the tab, and the question returns soon', async () => {
+    await setDeck([question('q2', '')]);
+    const page = await openSite(browser, 'https://www.reddit.com/r/recall');
+    await bubble(page, /Which method/);
+    await sleep(300);
+    await clickButton(page, 'Not yet');
+    await waitFor(async () => !(await tabExists(browser, page)), { message: 'tab closed' });
+    const wait = (await getDeck())[0].dueAt - Date.now();
+    assert(wait > 8 * 60_000 && wait < 11 * 60_000, `due in ${wait} ms`);
+  });
+
+  await check('recall: an ignored question does not keep the tab open', async () => {
+    await setDeck([question('q3', 'Parts.')]);
+    const page = await openSite(browser, 'https://www.reddit.com/r/ignored');
+    await bubble(page, /Which method/);
+    await waitFor(async () => !(await tabExists(browser, page)), {
+      timeout: 26000,
+      message: 'tab closed',
+    });
+    assert((await getDeck())[0].streak === 0 && (await getDeck())[0].dueAt === 1, 'still due');
+    await setDeck([]);
+  });
 
   await check('close timer 0 s (default): walks over and clicks the X with no wait', async () => {
     const page = await openSite(browser, 'https://www.reddit.com/r/instant');

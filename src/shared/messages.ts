@@ -22,7 +22,9 @@ export type ContentMessage =
   | { type: 'COUNTDOWN_ELAPSED' }
   | { type: 'REQUEST_CLOSE'; trigger: 'auto' | 'manual'; hasUnsavedInput: boolean }
   | { type: 'SNOOZE_TAB' }
-  | { type: 'COACH_REWRITE'; prompt: string };
+  | { type: 'COACH_REWRITE'; prompt: string }
+  | { type: 'RECALL_SAVE'; question: string; answer: string }
+  | { type: 'RECALL_GRADE'; id: string; got: boolean };
 
 /** Messages sent by the popup and settings page. */
 export type UiMessage =
@@ -35,6 +37,7 @@ export type UiMessage =
   | { type: 'CANCEL_ACTIVE' }
   | { type: 'REOPEN_LAST' }
   | { type: 'RESET_STATS' }
+  | { type: 'RECALL_CLEAR' }
   // V2
   | { type: 'FOCUS_GET' }
   | { type: 'FOCUS_START'; kind: FocusKind; minutes?: number; openEnded?: boolean }
@@ -59,6 +62,9 @@ export interface ResponseMap {
   REQUEST_CLOSE: CloseResult;
   SNOOZE_TAB: TabSync;
   COACH_REWRITE: CoachResult;
+  RECALL_SAVE: { ok: boolean };
+  RECALL_GRADE: { ok: boolean };
+  RECALL_CLEAR: { ok: boolean };
   GET_STATUS: StatusSnapshot;
   SET_ENABLED: StatusSnapshot;
   SET_AUTO_CLOSE: StatusSnapshot;
@@ -94,6 +100,8 @@ const MESSAGE_TYPES: ReadonlySet<string> = new Set<MessageType>([
   'REQUEST_CLOSE',
   'SNOOZE_TAB',
   'COACH_REWRITE',
+  'RECALL_SAVE',
+  'RECALL_GRADE',
   'GET_STATUS',
   'SET_ENABLED',
   'SET_AUTO_CLOSE',
@@ -103,6 +111,7 @@ const MESSAGE_TYPES: ReadonlySet<string> = new Set<MessageType>([
   'CANCEL_ACTIVE',
   'REOPEN_LAST',
   'RESET_STATS',
+  'RECALL_CLEAR',
   'FOCUS_GET',
   'FOCUS_START',
   'FOCUS_PAUSE',
@@ -121,6 +130,8 @@ const CONTENT_TYPES: ReadonlySet<string> = new Set<MessageType>([
   'REQUEST_CLOSE',
   'SNOOZE_TAB',
   'COACH_REWRITE',
+  'RECALL_SAVE',
+  'RECALL_GRADE',
 ]);
 
 /** Structural validation for anything arriving over chrome.runtime messaging. */
@@ -140,6 +151,10 @@ export function isTablinMessage(value: unknown): value is TablinMessage {
       );
     case 'COACH_REWRITE':
       return typeof msg.prompt === 'string' && msg.prompt.length > 0;
+    case 'RECALL_SAVE':
+      return typeof msg.question === 'string' && typeof msg.answer === 'string';
+    case 'RECALL_GRADE':
+      return typeof msg.id === 'string' && typeof msg.got === 'boolean';
     case 'SET_ENABLED':
     case 'SET_AUTO_CLOSE':
       return typeof msg.enabled === 'boolean';
