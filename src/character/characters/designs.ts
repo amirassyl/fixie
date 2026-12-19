@@ -27,7 +27,7 @@ export interface DesignInfo {
 
 export const DESIGN_INFO: Record<CharacterDesignId, DesignInfo> = {
   tablin: {
-    label: 'Classic',
+    label: 'Tablin',
     desc: 'Walks over and taps the X. Wears colors and hats.',
     scale: 1,
     park: null,
@@ -37,8 +37,8 @@ export const DESIGN_INFO: Record<CharacterDesignId, DesignInfo> = {
     dressable: true,
   },
   dot: {
-    label: 'Dot',
-    desc: 'Glides over and presses the X.',
+    label: 'Classic',
+    desc: 'A dot that glides over and presses the X.',
     scale: 0.6,
     park: { x: 0, y: 0 },
     accent: '#8a8a8a',

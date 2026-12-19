@@ -100,9 +100,8 @@ export function CollectionSection(props: {
       </div>
       {!DESIGN_INFO[settings.character.design].dressable && (
         <p className="note">
-          Colors, hats and effects fit the Classic character, so{' '}
-          {DESIGN_INFO[settings.character.design].label} won't wear them.{' '}
-          <a href="#character">Change character</a>
+          Colors, hats and effects are made for {DESIGN_INFO.tablin.label}, so your current
+          character won't wear them. <a href="#character">Change character</a>
         </p>
       )}
       {error && <p className="form-message error">{error}</p>}

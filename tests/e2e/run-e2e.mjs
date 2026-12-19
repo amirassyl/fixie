@@ -272,7 +272,12 @@ async function main() {
   });
 
   const ext = await extPage(browser, extId, 'options/index.html');
-  await setSettings(ext, { delaySeconds: 5, onboardingComplete: true });
+  // Hats, colors and the slingshot checks are about Tablin; the others have their own checks.
+  await setSettings(ext, {
+    delaySeconds: 5,
+    onboardingComplete: true,
+    character: { design: 'tablin' },
+  });
 
   let yt;
   await check(
@@ -891,7 +896,7 @@ async function main() {
     await ext.evaluate(() => document.getElementById('character').scrollIntoView());
     await sleep(500);
     await ext.screenshot({ path: join(shots, 'settings-designs.png') });
-    await (await ext.$$('#character .design'))[0].click();
+    await (await ext.$$('#character .design'))[1].click();
     await ext.waitForSelector('#character .swatch');
   });
 

@@ -38,7 +38,7 @@ import {
 } from './types';
 
 export const DEFAULT_CHARACTER: CharacterSettings = {
-  design: 'tablin',
+  design: 'dot',
   color: 'orange',
   size: 'medium',
   intensity: 'normal',
