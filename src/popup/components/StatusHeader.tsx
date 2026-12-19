@@ -60,6 +60,7 @@ export function StatusHeader(props: {
     <header className="hero">
       <div className="stage hero-stage">
         <CharacterPreview
+          design={status.character.design}
           color={status.character.color}
           size={84}
           state={state}

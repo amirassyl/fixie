@@ -10,7 +10,13 @@ import {
 import { completionMessage } from '../../shared/focus-messages';
 import { sendToWorker } from '../../shared/messages';
 import { parseMinutes } from '../../shared/settings';
-import type { AnimationIntensity, CharacterColor, Equipped, FocusKind } from '../../shared/types';
+import type {
+  AnimationIntensity,
+  CharacterColor,
+  CharacterDesignId,
+  Equipped,
+  FocusKind,
+} from '../../shared/types';
 import { formatClock, formatMinutes, useFocus } from '../hooks';
 import { CharacterPreview } from './CharacterPreview';
 import { FocusRing } from './FocusRing';
@@ -27,6 +33,7 @@ type Mode = 'focus' | 'break';
 export function FocusPanel(props: {
   variant: 'compact' | 'full';
   name: string;
+  design: CharacterDesignId;
   color: CharacterColor;
   cosmetics: Equipped;
   intensity?: AnimationIntensity;
@@ -152,6 +159,7 @@ export function FocusPanel(props: {
       <div className={`focus-panel ${props.variant} celebrating`} aria-live="polite">
         <div className="focus-character">
           <CharacterPreview
+            design={props.design}
             color={props.color}
             size={full ? 150 : 96}
             state="celebrating"
@@ -223,6 +231,7 @@ export function FocusPanel(props: {
           <div className="focus-ring-inner">
             {full && (
               <CharacterPreview
+                design={props.design}
                 color={props.color}
                 size={96}
                 state={charState}
@@ -291,6 +300,7 @@ export function FocusPanel(props: {
       {full ? (
         <div className="focus-character">
           <CharacterPreview
+            design={props.design}
             color={props.color}
             size={150}
             state={charState}

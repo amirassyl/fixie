@@ -124,6 +124,7 @@ export function App() {
           <FocusPanel
             variant="compact"
             name={status.character.name}
+            design={status.character.design}
             color={status.character.color}
             cosmetics={status.cosmetics}
             intensity={status.character.intensity}

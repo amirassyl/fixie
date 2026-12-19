@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DESIGN_INFO } from '../../character/characters/designs';
 import { ACHIEVEMENTS_BY_ID } from '../../shared/achievements';
 import { COSMETICS, isUnlocked, type Cosmetic, type EquipSlot } from '../../shared/cosmetics';
 import { sendToWorker, type ProgressSnapshot } from '../../shared/messages';
@@ -57,6 +58,7 @@ export function CollectionSection(props: {
       <div className="card wardrobe-hero">
         <div className="stage wardrobe-stage">
           <CharacterPreview
+            design="tablin"
             color={color}
             size={150}
             state="idle"
@@ -96,6 +98,13 @@ export function CollectionSection(props: {
           </div>
         </div>
       </div>
+      {!DESIGN_INFO[settings.character.design].dressable && (
+        <p className="note">
+          Colors, hats and effects fit the Classic character, so{' '}
+          {DESIGN_INFO[settings.character.design].label} won't wear them.{' '}
+          <a href="#character">Change character</a>
+        </p>
+      )}
       {error && <p className="form-message error">{error}</p>}
       {GROUPS.map((g) => (
         <div key={g.slot}>

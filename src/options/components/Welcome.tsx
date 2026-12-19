@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { CHARACTER_COLORS, type Settings } from '../../shared/types';
 import { COLOR_LABELS, paletteFor } from '../../character/characters/palette';
 import { CharacterPreview } from '../../ui/components/CharacterPreview';
+import { DESIGN_INFO } from '../../character/characters/designs';
+import { DesignPicker } from '../../ui/components/DesignPicker';
 import { NameInput } from '../../ui/components/NameInput';
 import type { SettingsUpdater } from './Section';
 
@@ -10,7 +12,7 @@ const STEPS = ['Meet', 'How it works', 'Permissions', 'Mode'] as const;
 export function Welcome(props: { settings: Settings; update: SettingsUpdater; onDone(): void }) {
   const { settings, update } = props;
   const [step, setStep] = useState(0);
-  const name = settings.character.name;
+  const { name, design } = settings.character;
 
   const finish = async (autoClose: boolean) => {
     await update((s) => ({ ...s, autoClose, onboardingComplete: true }));
@@ -21,6 +23,7 @@ export function Welcome(props: { settings: Settings; update: SettingsUpdater; on
     <section className="welcome card" aria-label="Welcome to Fixie">
       <div className="welcome-stage stage">
         <CharacterPreview
+          design={design}
           color={settings.character.color}
           size={132}
           state={step === 3 ? 'celebrating' : step === 1 ? 'walking' : 'idle'}
@@ -58,25 +61,37 @@ export function Welcome(props: { settings: Settings; update: SettingsUpdater; on
               />
             </label>
             <div className="field">
-              <span>Pick a color</span>
-              <div className="swatches" role="radiogroup" aria-label="Character color">
-                {CHARACTER_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    role="radio"
-                    className="swatch"
-                    aria-checked={settings.character.color === c}
-                    aria-label={COLOR_LABELS[c]}
-                    title={COLOR_LABELS[c]}
-                    style={{ background: paletteFor(c).body }}
-                    onClick={() =>
-                      void update((s) => ({ ...s, character: { ...s.character, color: c } }))
-                    }
-                  />
-                ))}
-              </div>
+              <span>Pick a character</span>
+              <DesignPicker
+                value={design}
+                color={settings.character.color}
+                onChange={(d) =>
+                  void update((s) => ({ ...s, character: { ...s.character, design: d } }))
+                }
+              />
             </div>
+            {DESIGN_INFO[design].dressable && (
+              <div className="field">
+                <span>Pick a color</span>
+                <div className="swatches" role="radiogroup" aria-label="Character color">
+                  {CHARACTER_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      role="radio"
+                      className="swatch"
+                      aria-checked={settings.character.color === c}
+                      aria-label={COLOR_LABELS[c]}
+                      title={COLOR_LABELS[c]}
+                      style={{ background: paletteFor(c).body }}
+                      onClick={() =>
+                        void update((s) => ({ ...s, character: { ...s.character, color: c } }))
+                      }
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -88,7 +103,7 @@ export function Welcome(props: { settings: Settings; update: SettingsUpdater; on
                 Open Instagram, TikTok, YouTube, Facebook, Reddit or X and after{' '}
                 {settings.delaySeconds} seconds {name} pops in at the top of the page.
               </li>
-              <li>{name} walks toward a close button in the top-right corner of the page.</li>
+              <li>{name} heads for a close button in the top-right corner of the page.</li>
               <li>
                 <strong>Grab {name} and pull back</strong> to build tension. Let go and {name}{' '}
                 slingshots forward.
@@ -147,16 +162,16 @@ export function Welcome(props: { settings: Settings; update: SettingsUpdater; on
                   Nudge mode <span className="pill">Recommended</span>
                 </span>
                 <span className="row-desc">
-                  {name} walks over and asks. You decide whether to close the tab. Nothing closes on
+                  {name} comes over and asks. You decide whether to close the tab. Nothing closes on
                   its own.
                 </span>
               </button>
               <button type="button" className="mode-choice" onClick={() => void finish(true)}>
                 <span className="mode-title">Auto-close</span>
                 <span className="row-desc">
-                  {name} walks to the corner and clicks the X. You can grab {name} or press Esc on
-                  the way, and add a wait at the X in Settings. Pinned tabs, tabs playing audio and
-                  tabs with typed text are left alone, and you can reopen what was closed.
+                  {name} goes to the corner and closes it. You can grab {name} or press Esc on the
+                  way, and add a wait at the X in Settings. Pinned tabs, tabs playing audio and tabs
+                  with typed text are left alone, and you can reopen what was closed.
                 </span>
               </button>
             </div>

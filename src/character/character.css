@@ -25,6 +25,25 @@
   height: 100%;
   overflow: visible;
 }
+.tb-drawing {
+  position: absolute;
+  left: -50%;
+  top: -50%;
+  width: 200%;
+  height: 200%;
+  pointer-events: none;
+}
+.tb-character[data-design] .tb-svg {
+  position: absolute;
+  inset: 0;
+}
+.tb-dot-body {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  background: currentColor;
+}
 .tb-shadow {
   fill: #000;
 }

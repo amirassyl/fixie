@@ -19,6 +19,16 @@ export interface RenderExtras {
   facing: 1 | -1;
   /** Current behavioural state (celebration cosmetics only show while celebrating). */
   state?: CharacterState;
+  /** The rest drives the characters in BodyRenderer.ts. */
+  time?: number;
+  /** Stride, in radians. */
+  phase?: number;
+  /** 0 = standing, 1 = as fast as it goes. */
+  speed?: number;
+  /** 0..1 through the closing move; null when not closing. */
+  act?: number | null;
+  /** Size of the swings (animation intensity and reduced motion). */
+  amount?: number;
 }
 
 const NO_COSMETICS: Equipped = { hat: null, accessory: null, effect: null, celebration: null };

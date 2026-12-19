@@ -1,11 +1,17 @@
 import { useEffect, useRef } from 'react';
 import { Character } from '../../character/Character';
 import type { CharacterState } from '../../character/CharacterStateMachine';
-import type { AnimationIntensity, CharacterColor, Equipped } from '../../shared/types';
+import type {
+  AnimationIntensity,
+  CharacterColor,
+  CharacterDesignId,
+  Equipped,
+} from '../../shared/types';
 import '../../character/character.css';
 
 /** Mounts the real character engine in preview mode inside a React tree. */
 export function CharacterPreview(props: {
+  design: CharacterDesignId;
   color: CharacterColor;
   size: number;
   state: CharacterState;
@@ -22,6 +28,7 @@ export function CharacterPreview(props: {
   useEffect(() => {
     if (!host.current) return;
     const c = new Character(document, {
+      design: props.design,
       color: props.color,
       sizePx: props.size,
       intensity: props.intensity ?? 'normal',
@@ -40,9 +47,9 @@ export function CharacterPreview(props: {
       c.destroy();
       character.current = null;
     };
-    // The engine instance is created once per size; other props update it below.
+    // The engine instance is created once per design and size; other props update it below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.size]);
+  }, [props.design, props.size]);
 
   useEffect(() => character.current?.setColor(props.color), [props.color]);
   const cosmeticsKey = JSON.stringify(props.cosmetics ?? {});

@@ -115,7 +115,7 @@ async function launch(executablePath) {
 }
 
 /** Opens a page with all network requests answered locally. */
-async function openSite(browser, url) {
+async function openSite(browser, url, headers = {}) {
   const page = await browser.newPage();
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
   await page.setRequestInterception(true);
@@ -126,6 +126,7 @@ async function openSite(browser, url) {
       return req.respond({
         status: 200,
         contentType: 'text/html',
+        headers,
         body: fixture.replace('{{URL}}', new URL(u).host),
       });
     }
@@ -784,6 +785,115 @@ async function main() {
       await page.close();
     },
   );
+
+  // What sites like Instagram and X do: no images, styles or scripts from anywhere else.
+  const strict = {
+    'content-security-policy':
+      "default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; require-trusted-types-for 'script'",
+  };
+  /** Share of a screenshot around the character whose pixels pass `test(r, g, b)`. */
+  const colorShare = async (page, center, half, test) => {
+    const clip = {
+      x: center.x - half,
+      y: Math.max(0, center.y - half),
+      width: half * 2,
+      height: half * 2,
+    };
+    const data = await page.screenshot({
+      encoding: 'base64',
+      clip,
+      captureBeyondViewport: false, // otherwise the window shrinks for a moment
+    });
+    return ext.evaluate(
+      async (b64, source) => {
+        const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+        const canvas = new OffscreenCanvas(image.width, image.height);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0);
+        const { data: px } = ctx.getImageData(0, 0, image.width, image.height);
+        let hits = 0;
+        for (let i = 0; i < px.length; i += 4) {
+          const [r, g, b] = [px[i], px[i + 1], px[i + 2]];
+          if (
+            (source === 'dark' && r + g + b < 90) ||
+            (source === 'olive' && g >= r + 4 && g > b + 45 && r < 170) ||
+            (source === 'red' && r > g + 45 && r > b + 40)
+          )
+            hits++;
+        }
+        return hits / (px.length / 4);
+      },
+      data,
+      test,
+    );
+  };
+
+  for (const [design, color, share, half] of [
+    ['dot', 'dark', 0.15, 22],
+    ['fairy-frog', 'olive', 0.04, 60],
+    ['walking-fish', 'red', 0.003, 60],
+  ]) {
+    await check(
+      `${design}: shows on a strict page, moves to the X and closes the tab`,
+      async () => {
+        await setSettings(ext, { autoClose: true, closeTimerSeconds: 0, character: { design } });
+        await inExt(ext, () => chrome.storage.local.remove('escalation'));
+        const page = await openSite(browser, `https://www.instagram.com/${design}`, strict);
+        const info = await waitFor(
+          async () => {
+            const i = await overlayInfo(page);
+            return i.mode === 'moving' && i.center.x > 300 ? i : null;
+          },
+          { timeout: 20000, message: 'character moving' },
+        );
+        // It moves on while the screenshot is taken, so aim a little ahead.
+        const seen = await colorShare(
+          page,
+          { x: info.center.x + 10, y: info.center.y },
+          half,
+          color,
+        );
+        await page.screenshot({ path: join(shots, `design-${design}.png`) });
+        assert(seen > share, `${color} pixels: ${seen.toFixed(3)}`);
+        await waitFor(async () => !(await tabExists(browser, page)), {
+          timeout: 20000,
+          message: 'tab closed',
+        });
+      },
+    );
+  }
+
+  await check('the dot leaves nothing behind when it is sent away', async () => {
+    await setSettings(ext, { character: { design: 'dot' } });
+    const page = await openSite(browser, 'https://www.instagram.com/away', strict);
+    await waitFor(async () => (await overlayInfo(page)).mode === 'moving', { timeout: 20000 });
+    assert(await page.$('fixie-dot'), 'dot is in the page');
+    await page.keyboard.press('Escape');
+    await waitFor(async () => !(await overlayInfo(page)).hostFound, { message: 'overlay removed' });
+    assert(!(await page.$('fixie-dot')), 'dot removed');
+    await page.close();
+    await setSettings(ext, { character: { design: 'tablin' } });
+  });
+
+  await check('settings page: choosing a character persists and hides the colors', async () => {
+    await ext.setViewport({ width: 1180, height: 900 });
+    await ext.reload({ waitUntil: 'domcontentloaded' });
+    await ext.waitForSelector('#character .design');
+    await (await ext.$$('#character .design'))[2].click();
+    await waitFor(
+      async () =>
+        (await inExt(ext, () => chrome.storage.local.get('settings'))).settings.character.design ===
+        'fairy-frog',
+      { message: 'frog saved' },
+    );
+    await waitFor(async () => !(await ext.$('#character .swatch')), { message: 'colors hidden' });
+    await ext.evaluate(() => document.getElementById('character').scrollIntoView());
+    await sleep(500);
+    await ext.screenshot({ path: join(shots, 'settings-designs.png') });
+    await (await ext.$$('#character .design'))[0].click();
+    await ext.waitForSelector('#character .swatch');
+  });
 
   await check('settings page: choosing a color persists', async () => {
     await ext.setViewport({ width: 1180, height: 900 });

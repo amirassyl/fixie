@@ -10,7 +10,9 @@
 import { CLOSE_CLICK_MS } from '../../shared/constants';
 import type { ApproachPlan, CloseResult } from '../../shared/types';
 import { Character, sizeToPx } from '../../character/Character';
-import { STAGE } from '../../character/CharacterController';
+import { exitMotion } from '../../character/BodyRenderer';
+import { DESIGN_INFO } from '../../character/characters/designs';
+import { STAGE, type Frame } from '../../character/CharacterController';
 import { paletteFor } from '../../character/characters/palette';
 import { dist, type Vec } from '../../character/CharacterPhysics';
 import characterCss from '../../character/character.css?inline';
@@ -81,6 +83,8 @@ export class Overlay {
   private readonly root: ShadowRoot;
   private readonly layer: HTMLDivElement;
   private readonly exit: HTMLDivElement;
+  /** The X as seen through the dot: red on white. */
+  private readonly lens: HTMLDivElement;
   private readonly exitHint: HTMLSpanElement;
   private readonly chip: HTMLDivElement;
   private readonly chipText: HTMLSpanElement;
@@ -119,8 +123,10 @@ export class Overlay {
 
     this.layer = h(doc, 'div', { class: 'tb-layer' });
     this.exitHint = h(doc, 'span', { class: 'tb-exit-hint', text: 'this tab' });
+    this.lens = h(doc, 'div', { class: 'tb-exit-lens' }, [closeIcon(doc)]);
     this.exit = h(doc, 'div', { class: 'tb-exit', attrs: { 'aria-hidden': 'true' } }, [
       closeIcon(doc),
+      this.lens,
       this.exitHint,
     ]);
     this.chipText = h(doc, 'span', { class: 'tb-chip-text' });
@@ -166,8 +172,9 @@ export class Overlay {
     return new Character(
       this.doc,
       {
+        design: c.design,
         color: c.color,
-        sizePx: sizeToPx(c.size, this.win.innerWidth),
+        sizePx: sizeToPx(c.size, this.win.innerWidth, c.design),
         intensity: c.intensity,
         reducedMotion: prefersReducedMotion(plan.behavior.reducedMotion, this.win),
         slingshot: plan.behavior.slingshotEnabled,
@@ -183,36 +190,65 @@ export class Overlay {
         onLeft: () => this.gone(),
         onFrame: (frame) => {
           this.charPos = frame.pos;
+          this.moveExit(frame);
         },
       },
     );
   }
 
   private applyAccent(plan: ApproachPlan): void {
-    this.layer.style.setProperty('--tb-accent', paletteFor(plan.character.color).accent);
+    const { design } = this.character;
+    const accent =
+      design === 'tablin' ? paletteFor(plan.character.color).accent : DESIGN_INFO[design].accent;
+    this.layer.style.setProperty('--tb-accent', accent);
+  }
+
+  /** Keeps the X in step with the character: pressed, kicked away, or gone in a puff of stars. */
+  private moveExit(frame: Frame): void {
+    const { style } = this.exit;
+    const closing = frame.act !== null;
+    const motion = closing ? exitMotion(this.character.design, frame.act!) : null;
+    this.exit.classList.toggle('tb-closing', closing);
+    style.transform = motion?.transform ?? '';
+    style.opacity = motion ? String(motion.opacity) : '';
+    style.filter = motion && motion.brightness < 1 ? `brightness(${motion.brightness})` : '';
+
+    const { lens } = this.character.renderer;
+    if (!lens) return;
+    const x = lens.x - (this.win.innerWidth - STAGE.EXIT_RIGHT - STAGE.EXIT_SIZE);
+    const y = lens.y - STAGE.EXIT_TOP;
+    this.lens.style.clipPath = `ellipse(${lens.rx.toFixed(1)}px ${lens.ry.toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`;
   }
 
   private layout(): void {
-    const size = sizeToPx(this.plan.character.size, this.win.innerWidth);
+    const { design } = this.character;
+    const size = sizeToPx(this.plan.character.size, this.win.innerWidth, design);
+    const park = DESIGN_INFO[design].park;
     Object.assign(this.exit.style, {
       top: `${STAGE.EXIT_TOP}px`,
       right: `${STAGE.EXIT_RIGHT}px`,
       width: `${STAGE.EXIT_SIZE}px`,
       height: `${STAGE.EXIT_SIZE}px`,
     });
-    const below = STAGE.TOP_MARGIN + size + 22;
+    const below =
+      (park ? STAGE.EXIT_TOP + STAGE.EXIT_SIZE / 2 + park.y + size / 2 : STAGE.TOP_MARGIN + size) +
+      22;
     Object.assign(this.chip.style, { top: `${below}px`, right: `${STAGE.EXIT_RIGHT}px` });
     Object.assign(this.bubble.style, { top: `${below}px`, right: `${STAGE.EXIT_RIGHT}px` });
     this.bubble.style.setProperty(
       '--tb-tail-right',
-      `${Math.round(STAGE.EXIT_SIZE + size * 0.42 - 6)}px`,
+      `${Math.round((park ? STAGE.EXIT_SIZE / 2 - park.x : STAGE.EXIT_SIZE + size * 0.42) - 6)}px`,
     );
   }
 
   // ---------------------------------------------------------------------------
 
   mount(): void {
-    (this.doc.documentElement ?? this.doc.body).appendChild(this.host);
+    const page = this.doc.documentElement ?? this.doc.body;
+    // Under the overlay, so the X and the messages stay on top of the dot.
+    const { backdrop } = this.character.renderer;
+    if (backdrop) page.appendChild(backdrop);
+    page.appendChild(this.host);
     this.character.mount(this.layer);
     this.win.addEventListener('resize', this.onResize, { passive: true });
     this.win.addEventListener('pointermove', this.onPointer, { passive: true });
@@ -257,7 +293,7 @@ export class Overlay {
     this.chip.classList.remove('tb-on');
     this.exitHint.classList.remove('tb-show');
     this.exit.classList.remove('tb-pulse');
-    this.exit.classList.add('tb-pressed');
+    if (!DESIGN_INFO[this.character.design].close) this.exit.classList.add('tb-pressed');
     if (!this.plan.autoClose) this.showNudge();
     else if (this.plan.closeTimerSeconds > 0)
       this.startCountdown(this.plan.closeTimerSeconds * 1000);
@@ -285,9 +321,16 @@ export class Overlay {
   private clickClose(): void {
     this.phase = 'countdown';
     this.announce('Closing this tab.');
-    this.clickTimer = setTimeout(() => {
+    this.press(() => {
       if (this.phase === 'countdown') void this.requestClose('auto');
-    }, CLOSE_CLICK_MS);
+    });
+  }
+
+  /** The character closes the tab its own way, then `done` runs. */
+  private press(done: () => void): void {
+    const ms = this.character.close();
+    if (ms === null) this.exit.classList.add('tb-pressed');
+    this.clickTimer = setTimeout(done, ms ?? CLOSE_CLICK_MS);
   }
 
   private startCountdown(windowMs: number): void {
@@ -322,7 +365,7 @@ export class Overlay {
       title.textContent = `Closing this tab in ${Math.ceil(left / 1000)}…`;
       bar.style.transform = `scaleX(${left / windowMs})`;
       if (left <= 0) {
-        void this.requestClose('auto');
+        this.clickClose();
         return;
       }
       this.countdownRaf = requestAnimationFrame(tick);
@@ -344,6 +387,12 @@ export class Overlay {
       attrs: { type: 'button' },
     });
     close.addEventListener('click', () => {
+      if (DESIGN_INFO[this.character.design].close) {
+        clearTimeout(this.sleepTimer);
+        this.hideBubble();
+        this.press(() => void this.requestClose('manual'));
+        return;
+      }
       this.character.setParkedState('celebrating');
       setTimeout(() => void this.requestClose('manual'), 650);
     });

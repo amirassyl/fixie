@@ -42,6 +42,7 @@ export function FocusSection(props: {
         <FocusPanel
           variant="full"
           name={name}
+          design={settings.character.design}
           color={props.color}
           cosmetics={props.cosmetics}
           intensity={settings.character.intensity}

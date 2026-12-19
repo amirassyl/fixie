@@ -75,6 +75,7 @@ export function Settings() {
       <aside className="sidebar">
         <div className="brand">
           <CharacterPreview
+            design={settings.character.design}
             color={color}
             size={40}
             state="idle"

@@ -81,6 +81,7 @@ export class CoachCard {
 
     const buddyBox = this.el('div', 'fx-buddy');
     this.buddy = new Character(doc, {
+      design: settings.character.design,
       color: settings.character.color,
       sizePx: BUDDY_PX,
       intensity: settings.character.intensity,

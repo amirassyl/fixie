@@ -72,6 +72,21 @@
   background: #a81818;
   animation: none;
 }
+/* While a character closes the tab, it moves the X itself. */
+.tb-exit.tb-closing {
+  transition: none;
+  animation: none !important;
+}
+.tb-exit-lens {
+  position: absolute;
+  inset: -1px;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: #fff;
+  color: #dc2f2f;
+  clip-path: ellipse(0 0);
+}
 .tb-exit-hint {
   position: absolute;
   top: -2px;

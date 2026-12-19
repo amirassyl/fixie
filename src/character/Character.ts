@@ -4,7 +4,12 @@
  * same engine can drive the content-script overlay, the popup preview, or a
  * future native/desktop companion's web view.
  */
-import type { AnimationIntensity, CharacterColor, Equipped } from '../shared/types';
+import type {
+  AnimationIntensity,
+  CharacterColor,
+  CharacterDesignId,
+  Equipped,
+} from '../shared/types';
 import { INTENSITY_FACTOR } from './CharacterAnimations';
 import {
   CharacterController,
@@ -13,13 +18,16 @@ import {
   type Frame,
   type Layout,
 } from './CharacterController';
-import { CharacterRenderer } from './CharacterRenderer';
+import { createRenderer, type BodyRenderer } from './BodyRenderer';
+import { DESIGN_INFO } from './characters/designs';
 import { CharacterSound } from './CharacterSound';
 import type { CharacterState } from './CharacterStateMachine';
 import { DragController } from './DragController';
 import type { Vec } from './CharacterPhysics';
 
 export interface CharacterOptions {
+  /** Which character. Default: the classic one. */
+  design?: CharacterDesignId;
   color: CharacterColor;
   sizePx: number;
   intensity: AnimationIntensity;
@@ -41,7 +49,8 @@ export interface CharacterEvents extends ControllerEvents {
 }
 
 export class Character {
-  readonly renderer: CharacterRenderer;
+  readonly renderer: BodyRenderer;
+  readonly design: CharacterDesignId;
   readonly controller: CharacterController;
   private readonly sound: CharacterSound;
   private drag: DragController | null = null;
@@ -56,7 +65,8 @@ export class Character {
     private readonly events: CharacterEvents = {},
   ) {
     this.win = doc.defaultView ?? window;
-    this.renderer = new CharacterRenderer(doc, { color: options.color, sizePx: options.sizePx });
+    this.design = options.design ?? 'tablin';
+    this.renderer = createRenderer(doc, options);
     this.renderer.element.classList.add(options.mode === 'stage' ? 'tb-stage' : 'tb-preview');
     this.renderer.setLabel(`${options.name}, your focus companion`);
     if (options.cosmetics) this.renderer.setCosmetics(options.cosmetics);
@@ -73,6 +83,8 @@ export class Character {
         intensity: INTENSITY_FACTOR[options.intensity],
         reducedMotion: options.reducedMotion,
         slingshot: options.slingshot,
+        park: DESIGN_INFO[this.design].park,
+        glide: DESIGN_INFO[this.design].close !== null,
       },
       {
         ...events,
@@ -142,13 +154,8 @@ export class Character {
     const dt = this.lastTs ? (ts - this.lastTs) / 1000 : 1 / 60;
     this.lastTs = ts;
     const frame = this.controller.update(dt);
-    this.renderer.render(frame.pose, {
-      charge: frame.charge,
-      tensionLabel: frame.tensionLabel,
-      facing: frame.facing,
-      state: frame.state,
-    });
     if (this.options.mode === 'stage') this.renderer.setPosition(frame.pos.x, frame.pos.y);
+    this.renderer.render(frame.pose, frame);
     this.renderer.element.dataset.state = frame.state;
     this.renderer.element.dataset.mode = frame.mode;
     this.events.onFrame?.(frame);
@@ -195,6 +202,16 @@ export class Character {
   setParkedState(state: CharacterState): void {
     if (state === 'celebrating') this.sound.play('celebrate');
     this.controller.setParkedState(state);
+  }
+
+  /**
+   * Plays the character's own closing move. Returns the ms until the tab should go, or
+   * null if it has none (or motion is reduced): then a tap on the X is enough.
+   */
+  close(): number | null {
+    const move = DESIGN_INFO[this.design].close;
+    if (!move || this.options.reducedMotion) return null;
+    return this.controller.startClosing(move.seconds) * move.at * 1000;
   }
 
   resumeApproach(): void {
@@ -246,13 +263,18 @@ export class Character {
     this.stop();
     this.drag?.destroy();
     this.sound.destroy();
+    this.renderer.destroy?.();
     this.renderer.element.remove();
   }
 }
 
 /** Pixel size for a size setting, scaled down a little on narrow viewports. */
-export function sizeToPx(size: 'small' | 'medium' | 'large', viewportWidth: number): number {
+export function sizeToPx(
+  size: 'small' | 'medium' | 'large',
+  viewportWidth: number,
+  design: CharacterDesignId = 'tablin',
+): number {
   const base = size === 'small' ? 60 : size === 'large' ? 90 : 74;
   const factor = viewportWidth < 700 ? 0.85 : 1;
-  return Math.round(Math.max(52, base * factor));
+  return Math.round(Math.max(52, base * factor) * DESIGN_INFO[design].scale);
 }

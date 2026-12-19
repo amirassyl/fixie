@@ -27,6 +27,7 @@ import {
   type SpringConfig,
   type Vec,
 } from './CharacterPhysics';
+import { ease } from './motion';
 import { CharacterStateMachine, type CharacterState } from './CharacterStateMachine';
 import {
   Blinker,
@@ -68,6 +69,10 @@ export interface ControllerConfig {
   intensity: number;
   reducedMotion: boolean;
   slingshot: boolean;
+  /** Where to stop, measured from the centre of the X. Default: beside it, within arm's reach. */
+  park?: Vec | null;
+  /** Ease in and out of every walk, and skip the reach at the X (it has its own closing move). */
+  glide?: boolean;
 }
 
 export interface ApproachParams {
@@ -95,6 +100,13 @@ export interface Frame {
   facing: 1 | -1;
   state: CharacterState;
   mode: ControllerMode;
+  time: number;
+  phase: number;
+  /** 0 = standing, 1 = as fast as it goes. */
+  speed: number;
+  /** 0..1 through the closing move; null when not closing. */
+  act: number | null;
+  amount: number;
 }
 
 const DEFAULT_PARAMS: ApproachParams = {
@@ -105,6 +117,13 @@ const DEFAULT_PARAMS: ApproachParams = {
 };
 const BLEND_SECONDS = 0.18;
 const RUN_SPEED = 300;
+/** px/s that counts as full speed for leaning, trailing and speed lines. */
+const FULL_SPEED = 1000;
+const PREVIEW_SPEED: Partial<Record<CharacterState, number>> = {
+  walking: 0.2,
+  running: 0.8,
+  frustrated: 1,
+};
 
 export class CharacterController {
   mode: ControllerMode = 'hidden';
@@ -132,6 +151,7 @@ export class CharacterController {
   private launchCfg: SpringConfig = { stiffness: 40, dampingRatio: 0.62 };
   private launchCharge = 0;
   private lastLaunchMultiplier = 1;
+  private closing: { at: number; seconds: number } | null = null;
 
   private readonly blinker = new Blinker(3);
   private readonly look = new LookAround(11);
@@ -169,12 +189,16 @@ export class CharacterController {
   }
 
   get trackY(): number {
-    return STAGE.TOP_MARGIN + this.config.sizePx / 2 + 2;
+    const { park, sizePx } = this.config;
+    if (park) return STAGE.EXIT_TOP + STAGE.EXIT_SIZE / 2 + park.y;
+    return STAGE.TOP_MARGIN + sizePx / 2 + 2;
   }
 
   get target(): Vec {
-    const x = this.layout.width - STAGE.EXIT_RIGHT - STAGE.EXIT_SIZE - this.config.sizePx * 0.42;
-    return { x: Math.max(this.config.sizePx, x), y: this.trackY };
+    const { park, sizePx } = this.config;
+    const exit = this.layout.width - STAGE.EXIT_RIGHT - STAGE.EXIT_SIZE / 2;
+    const x = exit + (park ? park.x : -STAGE.EXIT_SIZE / 2 - sizePx * 0.42);
+    return { x: Math.max(sizePx, x), y: this.trackY };
   }
 
   get start(): Vec {
@@ -253,6 +277,7 @@ export class CharacterController {
   /** Pop in at the left of the top edge, notice the page, then head for the exit. */
   enter(params: ApproachParams): void {
     this.params = { ...params };
+    this.closing = null;
     this.pos = this.start;
     this.vel = vec();
     this.speed = 0;
@@ -283,7 +308,15 @@ export class CharacterController {
   /** At the exit: choose what to do while waiting (reaching, idle, sleeping, celebrating). */
   setParkedState(state: CharacterState): void {
     if (this.mode !== 'parked') return;
+    this.closing = null;
     this.sm.transition(state, this.nowMs);
+  }
+
+  /** At the exit: play the character's own closing move. Returns its length in seconds. */
+  startClosing(seconds: number): number {
+    const quick = this.hurry(seconds);
+    this.closing = { at: this.time, seconds: quick };
+    return quick;
   }
 
   /** Leave the exit and walk back to it again (e.g. after the user grabbed it there). */
@@ -297,6 +330,7 @@ export class CharacterController {
 
   leave(): void {
     if (this.mode === 'hidden') return;
+    this.closing = null;
     this.setMode('leaving');
   }
 
@@ -313,6 +347,7 @@ export class CharacterController {
 
   beginDrag(point: Vec, timeMs: number): boolean {
     if (!this.canGrab) return false;
+    this.closing = null;
     this.dragOrigin = { ...this.pos };
     this.grabOffset = sub(this.pos, point);
     this.desired = { ...this.pos };
@@ -409,13 +444,20 @@ export class CharacterController {
         const dx = target.x - this.pos.x;
         const dir = dx >= 0 ? 1 : -1;
         this.facing = dir;
+        if (this.config.glide) {
+          // Ease in from standing and out before the X, instead of stopping dead.
+          const start = ease(this.modeTime / this.hurry(1.1));
+          const brake = clamp(Math.abs(dx) / (this.hurry(0.55) * this.cruiseSpeed), 0, 1);
+          this.speed = Math.max(12, cruise * start * Math.sin((Math.PI / 2) * brake ** 0.65));
+        }
         const step = Math.min(Math.abs(dx), this.speed * dt);
         this.pos = {
           x: this.pos.x + dir * step,
           y: this.pos.y + (this.trackY - this.pos.y) * smoothing(10, dt),
         };
         this.vel = { x: dir * this.speed, y: 0 };
-        const stride = this.config.sizePx * (this.sm.is('walking') ? 0.55 : 0.85);
+        const stride =
+          this.config.sizePx * (this.sm.is('walking') && !this.config.glide ? 0.55 : 0.85);
         // Past ~5 strides a second the legs would only flicker.
         this.phase += Math.min(step / stride, 5 * dt) * Math.PI * 2;
         const next = this.movingState();
@@ -515,7 +557,8 @@ export class CharacterController {
           this.sm.transition('reaching', this.nowMs);
         if (
           this.sm.is('reaching') &&
-          this.modeTime >= (this.launchCharge > 0.45 ? 1.4 : this.hurry(0.75))
+          this.modeTime >=
+            (this.launchCharge > 0.45 ? 1.4 : this.hurry(this.config.glide ? 0.2 : 0.75))
         ) {
           this.pos = { ...target };
           this.setMode('parked');
@@ -577,7 +620,19 @@ export class CharacterController {
       facing: this.facing,
       state: this.sm.state,
       mode: this.mode,
+      time: this.time,
+      phase: this.phase,
+      speed: this.shownSpeed(),
+      act: this.closing ? clamp((this.time - this.closing.at) / this.closing.seconds, 0, 1) : null,
+      amount: this.config.reducedMotion ? 0.2 : Math.min(1.2, 0.4 + 0.6 * this.config.intensity),
     };
+  }
+
+  private shownSpeed(): number {
+    if (this.mode === 'preview') return PREVIEW_SPEED[this.sm.state] ?? 0;
+    if (this.mode === 'moving' || this.mode === 'launching')
+      return clamp(len(this.vel) / FULL_SPEED, 0, 1);
+    return 0;
   }
 
   /** The controller's own clock in ms (advanced only by update()). */

@@ -37,8 +37,8 @@ export const PAUSE_MODES = ['15m', '1h', 'session', 'indefinite'] as const;
 export type PauseMode = (typeof PAUSE_MODES)[number];
 export type DefaultPause = '15m' | '1h';
 
-/** Character designs. Only one ships today; the registry is ready for more. */
-export const CHARACTER_DESIGNS = ['tablin'] as const;
+/** Character designs; names and behaviour live in character/characters/designs.ts. */
+export const CHARACTER_DESIGNS = ['tablin', 'dot', 'fairy-frog', 'walking-fish'] as const;
 export type CharacterDesignId = (typeof CHARACTER_DESIGNS)[number];
 
 /** Countdown preset choices offered per site (seconds). */
