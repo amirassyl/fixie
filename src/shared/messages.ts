@@ -37,7 +37,7 @@ export type UiMessage =
   | { type: 'RESET_STATS' }
   // V2
   | { type: 'FOCUS_GET' }
-  | { type: 'FOCUS_START'; kind: FocusKind; minutes?: number }
+  | { type: 'FOCUS_START'; kind: FocusKind; minutes?: number; openEnded?: boolean }
   | { type: 'FOCUS_PAUSE' }
   | { type: 'FOCUS_RESUME' }
   | { type: 'FOCUS_END' }
@@ -155,7 +155,8 @@ export function isTablinMessage(value: unknown): value is TablinMessage {
         typeof msg.kind === 'string' &&
         (FOCUS_KINDS as readonly string[]).includes(msg.kind) &&
         (msg.minutes === undefined ||
-          (typeof msg.minutes === 'number' && Number.isInteger(msg.minutes)))
+          (typeof msg.minutes === 'number' && Number.isInteger(msg.minutes))) &&
+        (msg.openEnded === undefined || typeof msg.openEnded === 'boolean')
       );
     case 'EQUIP':
       return isEquipSlot(msg.slot) && (msg.id === null || typeof msg.id === 'string');

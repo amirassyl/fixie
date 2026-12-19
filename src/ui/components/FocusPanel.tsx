@@ -33,7 +33,7 @@ export function FocusPanel(props: {
 }) {
   const { snap, setSnap } = useFocus(1000);
   const [mode, setMode] = useState<Mode>('focus');
-  const [preset, setPreset] = useState<number | 'custom' | null>(null);
+  const [preset, setPreset] = useState<number | 'custom' | 'open' | null>(null);
   const [custom, setCustom] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -77,8 +77,9 @@ export function FocusPanel(props: {
   }
 
   const start = async (kind?: FocusKind, minutesOverride?: number) => {
+    const openEnded = minutesOverride === undefined && mode === 'focus' && selected === 'open';
     let minutes = minutesOverride;
-    if (minutes === undefined) {
+    if (minutes === undefined && !openEnded) {
       if (selected === 'custom') {
         const parsed = parseMinutes(custom, limits[0]!, limits[1]!);
         if (!parsed.ok) {
@@ -86,7 +87,7 @@ export function FocusPanel(props: {
           return;
         }
         minutes = parsed.value;
-      } else {
+      } else if (selected !== 'open') {
         minutes = selected;
       }
     }
@@ -97,7 +98,9 @@ export function FocusPanel(props: {
         : minutes === s.longBreakMinutes && minutes !== s.shortBreakMinutes
           ? 'longBreak'
           : 'shortBreak');
-    const result = await run(() => sendToWorker({ type: 'FOCUS_START', kind: k, minutes }));
+    const result = await run(() =>
+      sendToWorker({ type: 'FOCUS_START', kind: k, minutes, openEnded }),
+    );
     if (result && 'ok' in result) {
       setError(result.error);
       return;
@@ -121,7 +124,8 @@ export function FocusPanel(props: {
     charState = current.kind === 'focus' ? 'sleeping' : 'idle';
 
   const ringSize = full ? 248 : 168;
-  const progress = current ? 1 - snap.remainingMs / current.durationMs : 0;
+  // Open-ended sessions have no end to fill toward, so the ring is simply full.
+  const progress = !current ? 0 : current.open ? 1 : 1 - snap.remainingMs / current.durationMs;
   const streak = snap.streak;
 
   const streakLine = (
@@ -229,7 +233,7 @@ export function FocusPanel(props: {
               />
             )}
             <span className="focus-time" role="timer" aria-live="off">
-              {formatClock(snap.remainingMs)}
+              {formatClock(snap.clockMs)}
             </span>
             <span className={`focus-kind ${current.status}`}>
               {current.status === 'paused' ? 'Paused' : KIND_LABEL[current.kind]}
@@ -241,7 +245,9 @@ export function FocusPanel(props: {
             {isFocus
               ? current.status === 'paused'
                 ? `${props.name} is waiting for you.`
-                : `${props.name} is keeping watch quietly.`
+                : current.open
+                  ? `${props.name} keeps watch until you stop.`
+                  : `${props.name} is keeping watch quietly.`
               : 'Stretch, sip some water, look away from the screen.'}
           </p>
         )}
@@ -313,8 +319,8 @@ export function FocusPanel(props: {
         ))}
       </div>
       <div className="focus-big-number" aria-hidden="true">
-        {selected === 'custom' ? custom || '—' : selected}
-        <span>min</span>
+        {selected === 'open' ? '∞' : selected === 'custom' ? custom || '—' : selected}
+        {selected !== 'open' && <span>min</span>}
       </div>
       <div
         className="chips focus-presets"
@@ -336,6 +342,20 @@ export function FocusPanel(props: {
             {mode === 'break' ? `${i === 0 ? 'Short' : 'Long'} · ${p}m` : `${p}m`}
           </button>
         ))}
+        {mode === 'focus' && (
+          <button
+            type="button"
+            role="radio"
+            className="chip"
+            aria-checked={selected === 'open'}
+            onClick={() => {
+              setPreset('open');
+              setError(null);
+            }}
+          >
+            Until I stop
+          </button>
+        )}
         <button
           type="button"
           role="radio"

@@ -29,14 +29,16 @@ import type {
  *   level 5+ → max speed (capped by the user's max multiplier)
  */
 
+/** Progress toward the max speed per level. With a 6× max: 1×, 1.8×, 3×, 4.5×, 6×. */
+const STEADY = [0, 0.16, 0.4, 0.7, 1] as const;
 const CURVE_EXPONENT: Record<EscalationCurve, number> = {
-  gentle: 1.8, // slow start, late ramp
+  gentle: 1.6, // slow start, late ramp
   linear: 1,
   steep: 0.55, // ramps up early
 };
 
 /** How much sooner the character notices you at each level (fraction of the base delay). */
-const DELAY_FACTOR = [1, 0.85, 0.7, 0.6, 0.5] as const;
+const DELAY_FACTOR = [1, 0.67, 0.42, 0.25, 0.125] as const;
 
 export function periodKey(frequency: ResetFrequency, now: number, sessionId: string): string {
   return frequency === 'daily' ? `day:${dayKey(now)}` : `session:${sessionId}`;
@@ -55,8 +57,7 @@ export function levelForCount(countBefore: number): number {
 /** 0 at level 1 → 1 at the max level, shaped by the curve. */
 export function escalationProgress(level: number, curve: EscalationCurve): number {
   const clamped = Math.min(MAX_ESCALATION_LEVEL, Math.max(1, level));
-  const linear = (clamped - 1) / (MAX_ESCALATION_LEVEL - 1);
-  return Math.pow(linear, CURVE_EXPONENT[curve]);
+  return Math.pow(STEADY[Math.floor(clamped) - 1]!, CURVE_EXPONENT[curve]);
 }
 
 export function speedMultiplierForLevel(
@@ -91,8 +92,11 @@ export function gaitFor(level: number, speedMultiplier: number, baseSpeed: numbe
   return level >= 3 || speedMultiplier * baseSpeed >= 1.5 ? 'run' : 'walk';
 }
 
-export function messageForLevel(level: number, name: string, siteName: string): string | null {
-  if (level === 4) return `${siteName} again? ${name} is getting faster…`;
+export function messageForLevel(level: number, name: string): string | null {
+  // Counts visits across all sites, so it never claims "this site again".
+  if (level === 2) return `Back so soon? ${name} is walking faster.`;
+  if (level === 3) return `Third distraction. ${name} is running now.`;
+  if (level === 4) return `Fourth one! ${name} is sprinting…`;
   if (level >= 5) return `Max speed! ${name} believes in you.`;
   return null;
 }
@@ -113,9 +117,7 @@ export function buildPlan(
   const speedMultiplier = speedMultiplierForLevel(level, behavior);
   const escalated = behavior.escalationEnabled ? level : 1;
   const focusActive = extras.focusActive ?? false;
-  const levelMessage = behavior.escalationEnabled
-    ? messageForLevel(level, character.name, siteName)
-    : null;
+  const levelMessage = behavior.escalationEnabled ? messageForLevel(level, character.name) : null;
   return {
     level,
     speedMultiplier,

@@ -9,7 +9,8 @@ Built at JAPAN BY CHOICE: Global Builders Hackathon (Beppu, December 19–20, 20
 - [x] Closes distracting tabs (from Tablin)
 - [x] Pauses chatbot prompts that hand over your thinking and suggests a better one (ChatGPT,
       Claude, Gemini; in English and Japanese)
-- [ ] Speeds up clearly each time you come back
+- [x] Speeds up clearly each time you come back (up to 6×)
+- [x] Focus sessions that run until you stop them
 - [ ] New characters: dot, fairy frog, walking fish
 - [ ] Goal and thinking score
 

@@ -209,6 +209,11 @@ export class CharacterController {
     return Math.min(PHYSICS.MAX_WALK_SPEED, this.baseSpeed * this.params.speedMultiplier);
   }
 
+  /** Shortens pauses and ramps on repeat visits, so the whole approach speeds up, not just the walk. */
+  private hurry(seconds: number): number {
+    return seconds / Math.sqrt(Math.max(1, this.params.speedMultiplier));
+  }
+
   setLayout(layout: Layout): void {
     this.layout = layout;
     if (this.mode === 'parked') this.pos = this.target;
@@ -383,7 +388,7 @@ export class CharacterController {
       case 'entering': {
         this.appear = approach(this.appear, 1, this.config.reducedMotion ? 5 : 3.2, dt);
         this.facing = 1;
-        if (this.modeTime >= (this.config.reducedMotion ? 0.35 : 0.95)) {
+        if (this.modeTime >= this.hurry(this.config.reducedMotion ? 0.35 : 0.95)) {
           this.setMode('moving');
           this.sm.transition(this.movingState(), this.nowMs);
         }
@@ -391,10 +396,16 @@ export class CharacterController {
       }
 
       case 'moving': {
-        // Urgency builds: start at ~55% of cruise speed and ramp up over 2.5 s.
-        const urgency = 0.55 + 0.45 * clamp(this.modeTime / 2.5, 0, 1);
+        // Urgency builds: start at ~55% of cruise speed and ramp up over 2.5 s (sooner on repeat visits).
+        const urgency =
+          0.55 + 0.45 * clamp((this.modeTime * this.params.speedMultiplier) / 2.5, 0, 1);
         const cruise = this.cruiseSpeed * urgency;
-        this.speed = approach(this.speed, cruise, Math.max(160, this.cruiseSpeed * 1.4), dt);
+        this.speed = approach(
+          this.speed,
+          cruise,
+          Math.max(160, this.cruiseSpeed * (1 + 0.4 * this.params.speedMultiplier)),
+          dt,
+        );
         const dx = target.x - this.pos.x;
         const dir = dx >= 0 ? 1 : -1;
         this.facing = dir;
@@ -405,7 +416,8 @@ export class CharacterController {
         };
         this.vel = { x: dir * this.speed, y: 0 };
         const stride = this.config.sizePx * (this.sm.is('walking') ? 0.55 : 0.85);
-        this.phase += (step / stride) * Math.PI * 2;
+        // Past ~5 strides a second the legs would only flicker.
+        this.phase += Math.min(step / stride, 5 * dt) * Math.PI * 2;
         const next = this.movingState();
         if (next !== this.sm.state) this.sm.transition(next, this.nowMs);
         if (Math.abs(dx) < 1.5) {
@@ -501,7 +513,10 @@ export class CharacterController {
         this.facing = 1;
         if (this.sm.is('celebrating') && this.modeTime > 0.65)
           this.sm.transition('reaching', this.nowMs);
-        if (this.sm.is('reaching') && this.modeTime >= (this.launchCharge > 0.45 ? 1.4 : 0.75)) {
+        if (
+          this.sm.is('reaching') &&
+          this.modeTime >= (this.launchCharge > 0.45 ? 1.4 : this.hurry(0.75))
+        ) {
           this.pos = { ...target };
           this.setMode('parked');
           this.events.onArrived?.();

@@ -8,11 +8,13 @@ export const DELAY_MAX_SECONDS = 60;
 export const DEFAULT_DELAY_SECONDS = 12;
 
 /** Escalation may shorten the countdown, but never below this. */
-export const MIN_ESCALATED_DELAY_MS = 4_000;
+export const MIN_ESCALATED_DELAY_MS = 1_500;
 export const MAX_ESCALATION_LEVEL = 5;
 export const SPEED_MULTIPLIER_MIN = 1;
-export const SPEED_MULTIPLIER_MAX = 3;
-export const DEFAULT_MAX_SPEED_MULTIPLIER = 2.2;
+export const SPEED_MULTIPLIER_MAX = 6;
+export const DEFAULT_MAX_SPEED_MULTIPLIER = 6;
+/** The default before schema v3; anyone still on it gets the new one. */
+export const V2_DEFAULT_MAX_SPEED_MULTIPLIER = 2.2;
 
 /** Base character speed setting (multiplies everything). */
 export const SPEED_SETTING_MIN = 0.5;
@@ -28,7 +30,7 @@ export const DEFAULT_CLOSE_TIMER_SECONDS = 0;
 /** How long the "click" on the X reads before the tab closes when the timer is 0. */
 export const CLOSE_CLICK_MS = 320;
 /** Server-side guard: a close is refused if the character appeared less than this long ago. */
-export const MIN_APPEAR_TO_CLOSE_MS = 2_500;
+export const MIN_APPEAR_TO_CLOSE_MS = 1_000;
 /** "Not now" snoozes the tab for this long. */
 export const SNOOZE_MS = 5 * 60_000;
 /** After reload/return mid-approach with "pause" behavior, the character comes back this fast. */
@@ -61,10 +63,12 @@ export const FOCUS_PRESETS_MINUTES = [15, 25, 45, 60, 90] as const;
 export const STREAK_QUALIFYING_MINUTES = 5;
 /** Ended-early sessions shorter than this aren't recorded at all. */
 export const MIN_RECORDED_FOCUS_MS = 60_000;
+/** An open-ended session unseen for this long means the computer slept; that time isn't focus. */
+export const FOCUS_GAP_MS = 3 * 60_000;
 export const FOCUS_HISTORY_LIMIT = 500;
 export const ALARM_FOCUS_END = 'tablin:focus-end';
 export const ALARM_FOCUS_TICK = 'tablin:focus-tick';
-export const STORAGE_SCHEMA_VERSION = 2;
+export const STORAGE_SCHEMA_VERSION = 3;
 
 /** Address of the coach server (server/). Empty = built-in rewrites only. */
-export const COACH_ENDPOINT = '';
+export const COACH_ENDPOINT = 'https://fixie-coach.telegram-gemini-worker.workers.dev/';

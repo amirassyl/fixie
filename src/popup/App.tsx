@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { siteDelaySeconds } from '../shared/settings';
+import { focusClockMs } from '../shared/focus-time';
 import { sendToWorker } from '../shared/messages';
 import type { PauseMode, StatusSnapshot } from '../shared/types';
 import { FocusPanel } from '../ui/components/FocusPanel';
@@ -106,13 +107,7 @@ export function App() {
           onClick={() => setTab('focus')}
         >
           <TimerIcon size={14} /> Focus
-          {focus && (
-            <span className="tab-badge">
-              {formatClock(
-                focus.status === 'running' ? (focus.endsAt ?? now) - now : focus.remainingMs,
-              )}
-            </span>
-          )}
+          {focus && <span className="tab-badge">{formatClock(focusClockMs(focus, now))}</span>}
         </button>
       </div>
 
@@ -142,11 +137,7 @@ export function App() {
                 <strong>{focus.kind === 'focus' ? 'Focusing' : 'On a break'}</strong>
                 {focus.status === 'paused' ? ' · paused' : ''}
               </span>
-              <span className="banner-time">
-                {formatClock(
-                  focus.status === 'running' ? (focus.endsAt ?? now) - now : focus.remainingMs,
-                )}
-              </span>
+              <span className="banner-time">{formatClock(focusClockMs(focus, now))}</span>
             </button>
           )}
 

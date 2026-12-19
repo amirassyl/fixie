@@ -131,7 +131,7 @@ async function main() {
   const checks = [
     ['version upgraded to 2.0.0', v2Version !== v1Version && v2Version === '2.0.0'],
     ['the v2 worker is running', typeof status.streak === 'object' && 'focus' in status],
-    ['schemaVersion = 2', data.schemaVersion === 2],
+    ['schemaVersion = 3', data.schemaVersion === 3],
     ['settings.schemaVersion = 2', s.schemaVersion === 2],
     ['autoClose kept', s.autoClose === true],
     ['global delay kept', s.delaySeconds === 20],

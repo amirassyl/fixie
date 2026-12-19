@@ -689,6 +689,7 @@ export class DistractionManager {
               fc.status === 'running'
                 ? Math.max(0, (fc.endsAt ?? ctx.now) - ctx.now)
                 : fc.remainingMs,
+            ...(fc.open ? { open: fc.open } : {}),
           }
         : null,
       achievements: {

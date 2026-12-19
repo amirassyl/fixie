@@ -29,6 +29,14 @@ describe('escalation', () => {
     expect(speedMultiplierForLevel(50, b)).toBe(2.5);
   });
 
+  it('speeds up clearly on every visit with the default settings', () => {
+    const b = defaultSettings().behavior;
+    expect([1, 2, 3, 4, 5].map((l) => speedMultiplierForLevel(l, b))).toEqual([1, 1.8, 3, 4.5, 6]);
+    expect([1, 2, 3, 4, 5].map((l) => effectiveDelayMs(12_000, l, true))).toEqual([
+      12_000, 8_040, 5_040, 3_000, 1_500,
+    ]);
+  });
+
   it('is monotonic for every curve', () => {
     for (const curve of ['gentle', 'linear', 'steep'] as const) {
       const values = [1, 2, 3, 4, 5].map((l) =>
@@ -44,8 +52,8 @@ describe('escalation', () => {
     expect(escalationProgress(5, 'gentle')).toBe(1);
   });
 
-  it('never exceeds the hard 3× cap even with corrupted settings', () => {
-    expect(speedMultiplierForLevel(5, behavior({ maxSpeedMultiplier: 50 }))).toBe(3);
+  it('never exceeds the hard 6× cap even with corrupted settings', () => {
+    expect(speedMultiplierForLevel(5, behavior({ maxSpeedMultiplier: 50 }))).toBe(6);
   });
 
   it('disabled escalation is always 1× and keeps the base delay', () => {
@@ -57,9 +65,9 @@ describe('escalation', () => {
   it('notices sooner at higher levels but never below the floor', () => {
     expect(effectiveDelayMs(12_000, 1, true)).toBe(12_000);
     expect(effectiveDelayMs(12_000, 2, true)).toBeLessThan(12_000);
-    expect(effectiveDelayMs(12_000, 5, true)).toBe(6_000);
-    expect(effectiveDelayMs(5_000, 5, true)).toBe(4_000);
-    expect(effectiveDelayMs(3_000, 5, true)).toBe(3_000);
+    expect(effectiveDelayMs(12_000, 5, true)).toBe(1_500);
+    expect(effectiveDelayMs(5_000, 5, true)).toBe(1_500);
+    expect(effectiveDelayMs(1_000, 5, true)).toBe(1_000);
   });
 
   it('period keys reset daily or per session', () => {
@@ -82,7 +90,7 @@ describe('escalation', () => {
     });
     expect(plans[1]!.mood).toBe('curious');
     expect(plans[2]).toMatchObject({ gait: 'run', mood: 'determined' });
-    expect(plans[3]!.message).toContain('YouTube again');
+    expect(plans[3]!.message).toContain('Fourth');
     expect(plans[4]).toMatchObject({
       mood: 'frustrated',
       speedMultiplier: s.behavior.maxSpeedMultiplier,

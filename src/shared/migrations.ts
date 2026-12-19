@@ -7,9 +7,14 @@
  *   v1  Tablin 0.1.x: settings.sites[].delaySeconds, stats.totalFocusSessions = browser sessions
  *   v2  Tablin 2.0: per-site DelayConfig, focus settings, focus timer state & history,
  *       achievements, inventory; stats.totalWatchSessions + focus totals
+ *   v3  Fixie: repeat visits speed up far more (max 6× instead of 2.2×)
  */
 import { computeMetrics, evaluateAchievements } from './achievements';
-import { STORAGE_SCHEMA_VERSION } from './constants';
+import {
+  DEFAULT_MAX_SPEED_MULTIPLIER,
+  STORAGE_SCHEMA_VERSION,
+  V2_DEFAULT_MAX_SPEED_MULTIPLIER,
+} from './constants';
 import { LOCAL_KEYS, TablinStore, type KeyValueArea } from './storage';
 import { validateSettings } from './settings';
 import { validateStats } from './stats';
@@ -54,7 +59,11 @@ export async function migrateStorage(
   // Settings: validateSettings understands the v1 shape and preserves every user choice
   // (site toggles, per-site delays → DelayConfig, color, name, behavior).
   if (raw[LOCAL_KEYS.settings] !== undefined) {
-    await local.set({ [LOCAL_KEYS.settings]: validateSettings(raw[LOCAL_KEYS.settings]) });
+    const settings = validateSettings(raw[LOCAL_KEYS.settings]);
+    // Only the untouched old default moves; a maximum someone chose stays theirs.
+    if (settings.behavior.maxSpeedMultiplier === V2_DEFAULT_MAX_SPEED_MULTIPLIER)
+      settings.behavior.maxSpeedMultiplier = DEFAULT_MAX_SPEED_MULTIPLIER;
+    await local.set({ [LOCAL_KEYS.settings]: settings });
   }
 
   // Stats: keep every counter and day; re-label the v1 session counter.

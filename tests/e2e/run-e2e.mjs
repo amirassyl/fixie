@@ -496,7 +496,7 @@ async function main() {
     const status = await inExt(ext, () => chrome.runtime.sendMessage({ type: 'GET_STATUS' }));
     assert(status.escalation.count >= 4, `count ${status.escalation.count}`);
     assert(status.escalation.nextSpeedMultiplier > 1, 'faster than 1×');
-    assert(status.escalation.nextSpeedMultiplier <= 3, 'capped');
+    assert(status.escalation.nextSpeedMultiplier <= 6, 'capped');
     assert(status.today.intercepted >= 4, 'intercepts recorded');
   });
 
@@ -579,6 +579,35 @@ async function main() {
       await page.close();
     },
   );
+
+  await check('focus "Until I stop": counts up, keeps running, and ends on request', async () => {
+    const popup = await extPage(browser, extId, 'popup/index.html');
+    await popup.setViewport({ width: 380, height: 640 });
+    await popup.waitForSelector('.popup-tabs');
+    await popup.click('.popup-tabs button:nth-child(2)');
+    await popup.waitForSelector('.focus-presets .chip');
+    await popup.evaluate(() =>
+      [...document.querySelectorAll('.focus-presets .chip')]
+        .find((c) => c.textContent === 'Until I stop')
+        .click(),
+    );
+    await sleep(200);
+    await popup.screenshot({ path: join(shots, 'focus-open-start.png') });
+    await popup.click('.focus-panel .btn-lg');
+    await popup.waitForSelector('.focus-time');
+    const read = () => popup.$eval('.focus-time', (e) => e.textContent);
+    await sleep(3200);
+    const first = await read();
+    await popup.screenshot({ path: join(shots, 'focus-open-running.png') });
+    await sleep(2200);
+    const second = await read();
+    assert(/^0:0[2-9]$/.test(first) && second > first, `counts up: ${first} then ${second}`);
+    const badge = await inExt(ext, () => chrome.action.getBadgeText({}));
+    assert(badge === '∞', `badge ${badge}`);
+    const ended = await msg({ type: 'FOCUS_END' });
+    assert(ended.current === null, 'ended');
+    await popup.close();
+  });
 
   await check(
     'V2 focus: start a custom session from the popup, close the popup, it keeps running; pause & resume',
@@ -709,6 +738,8 @@ async function main() {
   await check(
     'V2 regression: the hatted character still walks, charges and slingshots; safety window intact',
     async () => {
+      // A first visit: by the fifth, the character is too fast to catch on purpose.
+      await inExt(ext, () => chrome.storage.local.remove('escalation'));
       const page = await openSite(browser, 'https://www.instagram.com/explore/');
       const info = await waitFor(
         async () => {
@@ -789,7 +820,7 @@ async function main() {
     assert(v2.inventory.equipped.hat === 'hat:party', 'equipped hat persisted');
     assert(v2.achievements['first-focus'], 'achievements persisted');
     assert(v2.focusHistory.length === 1, 'focus history persisted');
-    assert(v2.schemaVersion === 2, 'schema v2');
+    assert(v2.schemaVersion === 3, 'schema v3');
     assert(stats.totalFocusSessions === 1, 'focus stats persisted');
   });
 

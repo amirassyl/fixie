@@ -81,7 +81,7 @@ let focusBackup: ReturnType<typeof setTimeout> | undefined;
 const focus = new FocusManager({
   store,
   serial,
-  scheduleEnd: (endsAt) => void scheduleFocusEnd(endsAt),
+  scheduleEnd: (endsAt, ticking) => void scheduleFocusEnd(endsAt, ticking),
   onSessionEnd: (entry, unlocks) => void notifySessionEnd(entry, unlocks),
   onChange: () => {
     // Breaks may relax interception; cosmetics/messages may change.
@@ -89,13 +89,13 @@ const focus = new FocusManager({
   },
 });
 
-async function scheduleFocusEnd(endsAt: number | null): Promise<void> {
+async function scheduleFocusEnd(endsAt: number | null, ticking: boolean): Promise<void> {
   clearTimeout(focusBackup);
   await chrome.alarms.clear(ALARM_FOCUS_END);
   await chrome.alarms.clear(ALARM_FOCUS_TICK);
+  if (ticking) await chrome.alarms.create(ALARM_FOCUS_TICK, { periodInMinutes: 1 });
   if (endsAt === null) return;
   await chrome.alarms.create(ALARM_FOCUS_END, { when: Math.max(endsAt, Date.now() + 1000) });
-  await chrome.alarms.create(ALARM_FOCUS_TICK, { periodInMinutes: 1 });
   // Alarms can fire up to ~30 s late; a backup timer gives precise completion while awake.
   const delay = endsAt - Date.now() + 250;
   if (delay < 5 * 60_000) focusBackup = setTimeout(() => void focus.tick(), Math.max(0, delay));
@@ -116,7 +116,7 @@ async function updateBadge(): Promise<void> {
   let color = '#3B3631';
   if (status.focus) {
     const minutes = Math.ceil(status.focus.remainingMs / 60_000);
-    text = status.focus.status === 'paused' ? '❚❚' : `${minutes}m`;
+    text = status.focus.status === 'paused' ? '❚❚' : status.focus.open ? '∞' : `${minutes}m`;
     color = status.focus.kind === 'focus' ? '#E8772A' : '#3F7D4E';
   }
   await chrome.action.setBadgeText({ text });
@@ -125,7 +125,8 @@ async function updateBadge(): Promise<void> {
 }
 
 async function notifySessionEnd(entry: FocusHistoryEntry, unlocks: UnlockEvent[]): Promise<void> {
-  if (entry.outcome !== 'completed') return;
+  // Open-ended sessions end when the person stops them, so they already know.
+  if (entry.outcome !== 'completed' || entry.plannedMs === 0) return;
   const settings = await store.getSettings();
   if (!settings.focus.notifications) return;
   // `notifications` is an optional permission, granted only when the user opts in.
@@ -201,7 +202,7 @@ const handlers: Handlers = {
   REOPEN_LAST: () => distraction.reopenLast(),
   RESET_STATS: () => distraction.resetStats(),
   FOCUS_GET: () => focus.snapshot(),
-  FOCUS_START: (msg) => focus.start(msg.kind, msg.minutes),
+  FOCUS_START: (msg) => focus.start(msg.kind, msg.minutes, msg.openEnded),
   FOCUS_PAUSE: () => focus.pause(),
   FOCUS_RESUME: () => focus.resume(),
   FOCUS_END: () => focus.end(),

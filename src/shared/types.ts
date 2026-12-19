@@ -232,6 +232,17 @@ export interface ActiveFocusSession {
   endsAt: number | null;
   /** Time left (while paused). */
   remainingMs: number;
+  /** Set for a session with no planned end: it counts up until stopped. */
+  open?: OpenFocus;
+}
+
+export interface OpenFocus {
+  /** Focus time banked before `since`. */
+  focusedMs: number;
+  /** When the current stretch began; null while paused. */
+  since: number | null;
+  /** Last time the worker saw the session running, to spot a sleeping computer. */
+  seenAt: number;
 }
 
 export interface FocusHistoryEntry {
@@ -241,6 +252,7 @@ export interface FocusHistoryEntry {
   outcome: 'completed' | 'ended';
   startedAt: number;
   endedAt: number;
+  /** 0 = open-ended. */
   plannedMs: number;
   /** Time actually spent (excluding pauses). */
   focusedMs: number;
@@ -259,8 +271,10 @@ export interface FocusState {
 export interface FocusSnapshot {
   now: number;
   current: ActiveFocusSession | null;
-  /** Remaining ms for the current session (derived from timestamps). */
+  /** Remaining ms for the current session (derived from timestamps); 0 if open-ended. */
   remainingMs: number;
+  /** What the clock shows: time left, or time so far if open-ended. */
+  clockMs: number;
   celebrate: FocusHistoryEntry | null;
   nextBreak: 'shortBreak' | 'longBreak';
   cycleCount: number;
@@ -386,6 +400,7 @@ export interface StatusSnapshot {
     status: 'running' | 'paused';
     endsAt: number | null;
     remainingMs: number;
+    open?: OpenFocus;
   } | null;
   achievements: { unlocked: number; total: number; unseen: number };
 }

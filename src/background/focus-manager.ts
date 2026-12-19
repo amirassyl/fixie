@@ -10,12 +10,14 @@
 import {
   BREAK_MINUTES_MAX,
   BREAK_MINUTES_MIN,
+  FOCUS_GAP_MS,
   FOCUS_HISTORY_LIMIT,
   FOCUS_MINUTES_MAX,
   FOCUS_MINUTES_MIN,
   MIN_RECORDED_FOCUS_MS,
   STREAK_QUALIFYING_MINUTES,
 } from '../shared/constants';
+import { focusClockMs, openElapsedMs } from '../shared/focus-time';
 import { dayKey, focusStreak, recordFocus, todayStats } from '../shared/stats';
 import type { TablinStore } from '../shared/storage';
 import type {
@@ -25,6 +27,7 @@ import type {
   FocusSettings,
   FocusSnapshot,
   FocusState,
+  OpenFocus,
   UnlockEvent,
 } from '../shared/types';
 import type { Clock } from './distraction-manager';
@@ -36,8 +39,8 @@ export interface FocusDeps {
   clock?: Clock;
   newId?: () => string;
   serial?: Serial;
-  /** Schedule (or clear, with null) the completion alarm. */
-  scheduleEnd?: (endsAt: number | null) => void;
+  /** Schedule (or clear, with null) the completion alarm. `ticking` = keep checking in each minute. */
+  scheduleEnd?: (endsAt: number | null, ticking: boolean) => void;
   /** A session ended (completed or stopped). Used for notifications. */
   onSessionEnd?: (entry: FocusHistoryEntry, unlocks: UnlockEvent[]) => void;
   /** Focus/break state changed (badge, relax-during-breaks resync). */
@@ -57,6 +60,7 @@ export function defaultMinutes(kind: FocusKind, settings: FocusSettings): number
 }
 
 export function remainingMs(current: ActiveFocusSession, now: number): number {
+  if (current.open) return 0;
   return current.status === 'running'
     ? Math.max(0, (current.endsAt ?? now) - now)
     : Math.max(0, current.remainingMs);
@@ -78,15 +82,19 @@ export class FocusManager {
   private async save(state: FocusState): Promise<void> {
     await this.store.setFocus(state);
     const c = state.current;
-    this.deps.scheduleEnd?.(c && c.status === 'running' ? c.endsAt : null);
+    const running = c?.status === 'running';
+    this.deps.scheduleEnd?.(running ? c.endsAt : null, running);
     this.deps.onChange?.(state);
   }
 
-  /** Starts a focus session or break. Any session already in progress is ended (and credited) first. */
-  start(kind: FocusKind, minutes?: number): Promise<FocusSnapshot | FocusError> {
+  /** Starts a focus session or break (`openEnded`: focus with no set end). Any session already in progress is ended (and credited) first. */
+  start(kind: FocusKind, minutes?: number, openEnded = false): Promise<FocusSnapshot | FocusError> {
     return this.lock.run(async () => {
       const now = this.clock.now();
       const settings = (await this.store.getSettings()).focus;
+      if (openEnded && kind !== 'focus') {
+        return { ok: false, error: 'Only focus sessions can run without an end.' };
+      }
       const length = minutes ?? defaultMinutes(kind, settings);
       const { min, max } = minutesLimits(kind);
       if (!Number.isInteger(length) || length < min || length > max) {
@@ -94,7 +102,7 @@ export class FocusManager {
       }
       let state = await this.reconcile(await this.store.getFocus(), now);
       if (state.current) state = await this.finish(state, 'ended', now);
-      const durationMs = length * 60_000;
+      const durationMs = openEnded ? 0 : length * 60_000;
       state = {
         ...state,
         celebrate: null,
@@ -104,8 +112,9 @@ export class FocusManager {
           status: 'running',
           durationMs,
           startedAt: now,
-          endsAt: now + durationMs,
+          endsAt: openEnded ? null : now + durationMs,
           remainingMs: durationMs,
+          ...(openEnded ? { open: { focusedMs: 0, since: now, seenAt: now } } : {}),
         },
       };
       await this.save(state);
@@ -121,7 +130,15 @@ export class FocusManager {
       if (c && c.status === 'running') {
         state = {
           ...state,
-          current: { ...c, status: 'paused', remainingMs: remainingMs(c, now), endsAt: null },
+          current: {
+            ...c,
+            status: 'paused',
+            remainingMs: remainingMs(c, now),
+            endsAt: null,
+            ...(c.open
+              ? { open: { focusedMs: openElapsedMs(c.open, now), since: null, seenAt: now } }
+              : {}),
+          },
         };
         await this.save(state);
       }
@@ -135,7 +152,12 @@ export class FocusManager {
       let state = await this.reconcile(await this.store.getFocus(), now);
       const c = state.current;
       if (c && c.status === 'paused') {
-        state = { ...state, current: { ...c, status: 'running', endsAt: now + c.remainingMs } };
+        state = {
+          ...state,
+          current: c.open
+            ? { ...c, status: 'running', open: { ...c.open, since: now, seenAt: now } }
+            : { ...c, status: 'running', endsAt: now + c.remainingMs },
+        };
         await this.save(state);
       }
       return this.snapshotOf(state, now);
@@ -148,7 +170,10 @@ export class FocusManager {
       const now = this.clock.now();
       let state = await this.reconcile(await this.store.getFocus(), now);
       if (state.current) {
-        state = await this.finish(state, 'ended', now);
+        // An open-ended session has no early: stopping it after a real stretch completes it.
+        const { open } = state.current;
+        const done = open && openElapsedMs(open, now) >= STREAK_QUALIFYING_MINUTES * 60_000;
+        state = await this.finish(state, done ? 'completed' : 'ended', now);
         await this.save(state);
       }
       return this.snapshotOf(state, now);
@@ -186,6 +211,7 @@ export class FocusManager {
   /** Completes the running session if its end time has passed (persisting the result). */
   private async reconcile(state: FocusState, now: number): Promise<FocusState> {
     const c = state.current;
+    if (c?.open) return this.checkIn(state, c, c.open, now);
     if (!c || c.status !== 'running' || c.endsAt === null || now < c.endsAt) return state;
     let next = await this.finish(state, 'completed', c.endsAt);
     const settings = (await this.store.getSettings()).focus;
@@ -214,6 +240,30 @@ export class FocusManager {
     return next;
   }
 
+  /** Notes that an open-ended session is still running, leaving out time the computer slept. */
+  private async checkIn(
+    state: FocusState,
+    current: ActiveFocusSession,
+    open: OpenFocus,
+    now: number,
+  ): Promise<FocusState> {
+    if (open.since === null) return state;
+    const gap = now - open.seenAt;
+    if (gap >= 0 && gap < 30_000) return state; // recent enough; avoid a write every second
+    const slept = gap < 0 || gap > FOCUS_GAP_MS;
+    const next: FocusState = {
+      ...state,
+      current: {
+        ...current,
+        open: slept
+          ? { focusedMs: openElapsedMs(open, open.seenAt), since: now, seenAt: now }
+          : { ...open, seenAt: now },
+      },
+    };
+    await this.store.setFocus(next);
+    return next;
+  }
+
   /**
    * Records the current session as completed or ended and clears it.
    * Idempotent: a session id already in history is never recorded twice.
@@ -225,8 +275,11 @@ export class FocusManager {
   ): Promise<FocusState> {
     const c = state.current;
     if (!c) return state;
-    const focusedMs =
-      outcome === 'completed' ? c.durationMs : c.durationMs - remainingMs(c, endedAt);
+    const focusedMs = c.open
+      ? openElapsedMs(c.open, endedAt)
+      : outcome === 'completed'
+        ? c.durationMs
+        : c.durationMs - remainingMs(c, endedAt);
     const entry: FocusHistoryEntry = {
       id: c.id,
       kind: c.kind,
@@ -276,6 +329,7 @@ export class FocusManager {
       now,
       current: state.current,
       remainingMs: state.current ? remainingMs(state.current, now) : 0,
+      clockMs: state.current ? focusClockMs(state.current, now) : 0,
       celebrate: state.celebrate,
       nextBreak: nextBreakKind(state.cycleCount, settings.focus),
       cycleCount: state.cycleCount,

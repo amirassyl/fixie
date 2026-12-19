@@ -12,6 +12,7 @@ import {
   type FocusState,
   type Inventory,
   type LastClosedTab,
+  type OpenFocus,
   type PauseState,
   type Settings,
   type Stats,
@@ -80,21 +81,32 @@ const isKind = (v: unknown): v is FocusHistoryEntry['kind'] =>
   typeof v === 'string' && (FOCUS_KINDS as readonly string[]).includes(v);
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
+function validateOpen(raw: unknown): OpenFocus | null {
+  if (!isObj(raw)) return null;
+  const { focusedMs, since, seenAt } = raw;
+  if (!isNum(focusedMs) || focusedMs < 0 || !isNum(seenAt)) return null;
+  if (since !== null && !isNum(since)) return null;
+  return { focusedMs, since, seenAt };
+}
+
 function validateActive(raw: unknown): ActiveFocusSession | null {
   if (!isObj(raw)) return null;
   const { id, kind, status, durationMs, startedAt, endsAt, remainingMs } = raw;
+  const open = validateOpen(raw.open);
   if (typeof id !== 'string' || !isKind(kind)) return null;
   if (status !== 'running' && status !== 'paused') return null;
   if (!isNum(durationMs) || !isNum(startedAt) || !isNum(remainingMs)) return null;
-  if (status === 'running' && !isNum(endsAt)) return null;
+  if (raw.open !== undefined && !open) return null;
+  if (status === 'running' && !open && !isNum(endsAt)) return null;
   return {
     id,
     kind,
     status,
     durationMs,
     startedAt,
-    endsAt: status === 'running' ? (endsAt as number) : null,
+    endsAt: status === 'running' && !open ? (endsAt as number) : null,
     remainingMs,
+    ...(open ? { open } : {}),
   };
 }
 

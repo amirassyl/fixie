@@ -69,6 +69,16 @@ describe('character controller', () => {
     expect(Math.abs(c.pos.x - c.target.x)).toBeLessThan(1);
   });
 
+  it('each repeat visit reaches the X clearly sooner', () => {
+    const times = [1, 1.8, 3, 4.5, 6].map((speedMultiplier) =>
+      travelTime(params({ speedMultiplier, gait: 'run' })),
+    );
+    for (let i = 1; i < times.length; i++) expect(times[i]!).toBeLessThan(times[i - 1]! * 0.85);
+    expect(times[4]!).toBeLessThan(times[0]! / 3);
+    expect(times[4]!).toBeGreaterThan(1); // still visible, and past the close guard
+    if (process.env.SHOW_TIMES) console.warn('seconds to the X:', times);
+  });
+
   it('a higher speed multiplier arrives sooner', () => {
     expect(travelTime(params({ speedMultiplier: 2.2, gait: 'run' }))).toBeLessThan(
       travelTime(params()) * 0.7,

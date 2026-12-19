@@ -39,7 +39,7 @@ export const PHYSICS = {
   /** Absolute speed cap for anything the character does, px/s. */
   MAX_SPEED: 2600,
   /** Walking/running never exceeds this, px/s. */
-  MAX_WALK_SPEED: 900,
+  MAX_WALK_SPEED: 1600,
 } as const;
 
 export interface SpringConfig {

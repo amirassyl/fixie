@@ -147,7 +147,7 @@ describe('storage migration v1 → v2', () => {
     const store = new TablinStore(local, new MemoryArea());
     expect(await store.getFocus()).toEqual({ current: null, cycleCount: 0, celebrate: null });
     expect(await store.getFocusHistory()).toEqual([]);
-    expect(await store.getSchemaVersion()).toBe(2);
+    expect(await store.getSchemaVersion()).toBe(STORAGE_SCHEMA_VERSION);
   });
 
   it('unlocks only achievements the existing data really earned', async () => {
@@ -199,7 +199,24 @@ describe('storage migration v1 → v2', () => {
     const local = new MemoryArea();
     const report = await migrateStorage(local, new MemoryArea(), NOW);
     expect(report.unlocked).toEqual([]);
-    expect(local.data.get(LOCAL_KEYS.schemaVersion)).toBe(2);
+    expect(local.data.get(LOCAL_KEYS.schemaVersion)).toBe(STORAGE_SCHEMA_VERSION);
     expect(local.data.has(LOCAL_KEYS.settings)).toBe(false);
+  });
+});
+
+describe('v3: repeat visits speed up more', () => {
+  const upgrade = async (maxSpeedMultiplier: number) => {
+    const local = new MemoryArea();
+    const session = new MemoryArea();
+    local.data.set(LOCAL_KEYS.schemaVersion, 2);
+    local.data.set(LOCAL_KEYS.settings, { behavior: { maxSpeedMultiplier } });
+    await migrateStorage(local, session);
+    const store = new TablinStore(local, session);
+    return (await store.getSettings()).behavior.maxSpeedMultiplier;
+  };
+
+  it('moves the old default to the new one but keeps a chosen maximum', async () => {
+    expect(await upgrade(2.2)).toBe(6);
+    expect(await upgrade(1.5)).toBe(1.5);
   });
 });

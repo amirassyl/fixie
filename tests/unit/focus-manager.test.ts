@@ -242,3 +242,62 @@ describe('focus × distractions', () => {
     expect(stats.totalFocusSessions).toBe(1);
   });
 });
+
+describe('open-ended focus', () => {
+  /** Checks in every minute, as the worker's alarm does. */
+  const work = async (h: Awaited<ReturnType<typeof focusHarness>>, minutes: number) => {
+    for (let i = 0; i < minutes; i++) {
+      h.clock.advance(MIN);
+      await h.focus.tick();
+    }
+  };
+
+  it('counts up with no end until stopped, then counts as completed', async () => {
+    const h = await focusHarness();
+    expect(ok(await h.focus.start('focus', undefined, true)).current).toMatchObject({
+      endsAt: null,
+      status: 'running',
+    });
+    expect(h.alarms.at(-1)).toBeNull();
+    await work(h, 300); // longer than any timed session allows
+    const snap = await h.focus.snapshot();
+    expect(snap.current).not.toBeNull();
+    expect(snap.clockMs).toBe(300 * MIN);
+    const done = await h.focus.end();
+    expect(done.current).toBeNull();
+    expect(done.celebrate).toMatchObject({ outcome: 'completed', plannedMs: 0 });
+    expect((await h.store.getStats()).totalFocusMinutes).toBe(300);
+  });
+
+  it('leaves out pauses and survives a worker restart', async () => {
+    const h = await focusHarness();
+    await h.focus.start('focus', undefined, true);
+    await work(h, 10);
+    expect((await h.focus.pause()).clockMs).toBe(10 * MIN);
+    h.clock.advance(60 * MIN);
+    h.restartFocus();
+    expect((await h.focus.resume()).clockMs).toBe(10 * MIN);
+    await work(h, 5);
+    expect((await h.focus.end()).celebrate?.focusedMs).toBe(15 * MIN);
+  });
+
+  it('does not count time while the computer was asleep', async () => {
+    const h = await focusHarness();
+    await h.focus.start('focus', undefined, true);
+    await work(h, 20);
+    h.clock.advance(8 * 60 * MIN); // overnight
+    expect((await h.focus.snapshot()).clockMs).toBe(20 * MIN);
+    await work(h, 5);
+    expect((await h.focus.end()).celebrate?.focusedMs).toBe(25 * MIN);
+  });
+
+  it('a quick stop is credited but not celebrated, and breaks always have an end', async () => {
+    const h = await focusHarness();
+    await h.focus.start('focus', undefined, true);
+    await work(h, 2);
+    const snap = await h.focus.end();
+    expect(snap.celebrate).toBeNull();
+    expect(snap.history[0]).toMatchObject({ outcome: 'ended', focusedMs: 2 * MIN });
+    expect(isFocusError(await h.focus.start('shortBreak', undefined, true))).toBe(true);
+  });
+});
