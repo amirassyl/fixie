@@ -15,7 +15,14 @@ Built at JAPAN BY CHOICE: Global Builders Hackathon (Beppu, December 19–20, 20
 - [x] Three characters: a dot, a fairy frog and a walking fish
 - [ ] Goal and thinking score
 
-## Run it
+## Install
+
+1. Download `fixie-0.1.0.zip` from the
+   [latest release](https://github.com/amirassyl/fixie/releases/latest) and unzip it.
+2. Open `chrome://extensions` in Chrome on a computer and turn on **Developer mode**.
+3. Click **Load unpacked** and choose the unzipped folder. Keep the folder: Chrome runs Fixie from it.
+
+## Build it yourself
 
 Needs Node.js 20 or newer.
 

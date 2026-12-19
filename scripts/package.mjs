@@ -2,7 +2,14 @@
  * Zips dist/ into release/fixie-<version>.zip (Chrome Web Store / sharing).
  * Dependency-free ZIP writer (deflate via node:zlib).
  */
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, relative } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { crc32 } from './lib/crc32.mjs';
@@ -10,6 +17,9 @@ import { crc32 } from './lib/crc32.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const dist = join(root, 'dist');
 const { version } = JSON.parse(readFileSync(join(dist, 'manifest.json'), 'utf8'));
+
+// The MIT license asks for its text to travel with every copy.
+copyFileSync(join(root, 'LICENSE'), join(dist, 'LICENSE'));
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {
