@@ -69,7 +69,7 @@ export function App() {
     return (
       <main className="popup">
         <div className="loading" role="status">
-          {error ? `Couldn't reach Tablin (${error}).` : 'Waking Tablin up…'}
+          {error ? `Couldn't reach Fixie (${error}).` : 'Waking Fixie up…'}
         </div>
       </main>
     );

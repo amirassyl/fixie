@@ -75,7 +75,7 @@ describe('settings validation', () => {
     expect(validateSettings({ character: { name: '  <b>Mochi</b>  ' } }).character.name).toBe(
       'bMochi/b',
     );
-    expect(validateSettings({ character: { name: '' } }).character.name).toBe('Tablin');
+    expect(validateSettings({ character: { name: '' } }).character.name).toBe('Fixie');
     expect(validateSettings({ character: { name: 'x'.repeat(100) } }).character.name).toHaveLength(
       24,
     );

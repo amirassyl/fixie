@@ -41,4 +41,4 @@ const hosts = new Set(manifest.host_permissions);
 for (const m of manifest.content_scripts.flatMap((c) => c.matches)) {
   if (!hosts.has(m)) fail(`content script match ${m} not in host_permissions`);
 }
-console.log(`✓ dist verified (${files.length} manifest files, Tablin ${manifest.version})`);
+console.log(`✓ dist verified (${files.length} manifest files, Fixie ${manifest.version})`);

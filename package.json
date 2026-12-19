@@ -1,8 +1,8 @@
 {
-  "name": "tablin",
-  "version": "2.0.0",
+  "name": "fixie",
+  "version": "0.1.0",
   "private": true,
-  "description": "Tablin is a tiny animated companion that walks over and closes your distracting tabs.",
+  "description": "Fixie is a tiny companion that closes your distracting tabs. Built on Tablin.",
   "type": "module",
   "license": "MIT",
   "engines": {

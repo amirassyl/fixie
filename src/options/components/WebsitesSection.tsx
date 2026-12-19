@@ -204,7 +204,7 @@ export function WebsitesSection({
       )}
       <p className="row-desc legal-note">
         Site logos are trademarks of their respective owners and are shown only to identify each
-        site. Tablin isn't affiliated with or endorsed by them.
+        site. Fixie isn't affiliated with or endorsed by them.
       </p>
     </Section>
   );

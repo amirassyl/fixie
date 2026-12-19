@@ -42,7 +42,7 @@ export const DEFAULT_CHARACTER: CharacterSettings = {
   color: 'orange',
   size: 'medium',
   intensity: 'normal',
-  name: 'Tablin',
+  name: 'Fixie',
 };
 
 export const DEFAULT_BEHAVIOR: BehaviorSettings = {

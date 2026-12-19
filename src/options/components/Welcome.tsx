@@ -18,7 +18,7 @@ export function Welcome(props: { settings: Settings; update: SettingsUpdater; on
   };
 
   return (
-    <section className="welcome card" aria-label="Welcome to Tablin">
+    <section className="welcome card" aria-label="Welcome to Fixie">
       <div className="welcome-stage stage">
         <CharacterPreview
           color={settings.character.color}
@@ -123,12 +123,12 @@ export function Welcome(props: { settings: Settings; update: SettingsUpdater; on
               </li>
               <li>
                 <strong>Alarms</strong> to end timed pauses, and <strong>scripting</strong> to
-                support sites you add yourself. Chrome asks you before Tablin gets access to any
+                support sites you add yourself. Chrome asks you before Fixie gets access to any
                 extra site.
               </li>
             </ul>
             <p className="note">
-              No accounts, analytics or ads. Tablin never sends anything anywhere.
+              No accounts, analytics or ads. Fixie never sends anything anywhere.
             </p>
           </div>
         )}

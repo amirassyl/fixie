@@ -25,7 +25,7 @@ export function CosmeticThumb(props: {
       reducedMotion: true,
       slingshot: false,
       sound: false,
-      name: 'Tablin',
+      name: 'Fixie',
       mode: 'preview',
       interactive: false,
       cosmetics: props.cosmetics,

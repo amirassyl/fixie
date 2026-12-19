@@ -1,5 +1,6 @@
-export const APP_NAME = 'Tablin';
-export const REPO_URL = 'https://github.com/Krishiv-Vaid/tablin';
+export const APP_NAME = 'Fixie';
+/** Fixie is built on Tablin (MIT). Credited in the About section. */
+export const UPSTREAM_URL = 'https://github.com/Krishiv-Vaid/tablin';
 
 /** Countdown before the character appears (user-configurable range). */
 export const DELAY_MIN_SECONDS = 5;

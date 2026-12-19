@@ -1,5 +1,5 @@
 /**
- * Zips dist/ into release/tablin-<version>.zip (Chrome Web Store / sharing).
+ * Zips dist/ into release/fixie-<version>.zip (Chrome Web Store / sharing).
  * Dependency-free ZIP writer (deflate via node:zlib).
  */
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -71,7 +71,7 @@ end.writeUInt32LE(centralBuf.length, 12);
 end.writeUInt32LE(offset, 16);
 
 mkdirSync(join(root, 'release'), { recursive: true });
-const out = join(root, 'release', `tablin-${version}.zip`);
+const out = join(root, 'release', `fixie-${version}.zip`);
 writeFileSync(out, Buffer.concat([...locals, centralBuf, end]));
 console.log(
   `✓ ${relative(root, out)} (${count} files, ${(statSync(out).size / 1024).toFixed(1)} KB)`,

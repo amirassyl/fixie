@@ -82,7 +82,7 @@ export function Settings() {
             cosmetics={cosmetics}
           />
           <div>
-            <div className="brand-name">Tablin</div>
+            <div className="brand-name">Fixie</div>
             <div className="brand-sub">{settings.character.name}'s home</div>
           </div>
         </div>

@@ -36,7 +36,7 @@ export const COSMETICS: readonly Cosmetic[] = [
     id: `color:${c}`,
     name: BASE_COLOR_NAMES[c],
     slot: 'color',
-    description: 'A classic Tablin color.',
+    description: 'A classic color.',
     unlockedBy: null,
   })),
   {

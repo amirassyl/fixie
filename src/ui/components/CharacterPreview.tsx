@@ -28,7 +28,7 @@ export function CharacterPreview(props: {
       reducedMotion: reduced,
       slingshot: false,
       sound: false,
-      name: props.name ?? 'Tablin',
+      name: props.name ?? 'Fixie',
       mode: 'preview',
       interactive: false,
       cosmetics: props.cosmetics,
@@ -68,7 +68,7 @@ export function CharacterPreview(props: {
         ? {
             role: 'button',
             tabIndex: 0,
-            'aria-label': `Pet ${props.name ?? 'Tablin'}`,
+            'aria-label': `Pet ${props.name ?? 'Fixie'}`,
             onKeyDown: (e: React.KeyboardEvent) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
