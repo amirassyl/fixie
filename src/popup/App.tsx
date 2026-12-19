@@ -4,14 +4,7 @@ import { focusClockMs } from '../shared/focus-time';
 import { sendToWorker } from '../shared/messages';
 import type { PauseMode, StatusSnapshot } from '../shared/types';
 import { FocusPanel } from '../ui/components/FocusPanel';
-import {
-  ChartIcon,
-  GearIcon,
-  HomeIcon,
-  ShirtIcon,
-  TimerIcon,
-  TrophyIcon,
-} from '../ui/components/Icons';
+import { ChartIcon, GearIcon, HomeIcon, TimerIcon } from '../ui/components/Icons';
 import { Toggle } from '../ui/components/controls';
 import { UnlockToast } from '../ui/components/UnlockToast';
 import { WebsiteIcon } from '../ui/components/WebsiteIcon';
@@ -52,7 +45,7 @@ export function App() {
   const now = useNow(1000);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>(() => (location.hash === '#focus' ? 'focus' : 'home'));
-  useAccent(status?.character.color);
+  useAccent(status?.character.design);
 
   async function run(action: () => Promise<StatusSnapshot | unknown>) {
     setBusy(true);
@@ -114,7 +107,7 @@ export function App() {
       {progress && progress.unseen.length > 0 && (
         <UnlockToast
           unseen={progress.unseen}
-          onView={() => openOptions('achievements')}
+          onView={() => openOptions('progress')}
           onDismiss={() => void sendToWorker({ type: 'ACK_UNLOCKS' }).then(setProgress)}
         />
       )}
@@ -125,8 +118,6 @@ export function App() {
             variant="compact"
             name={status.character.name}
             design={status.character.design}
-            color={status.character.color}
-            cosmetics={status.cosmetics}
             intensity={status.character.intensity}
           />
         </section>
@@ -270,18 +261,8 @@ export function App() {
       )}
 
       <nav className="popup-nav" aria-label="Open in full page">
-        <NavButton
-          icon={<ShirtIcon />}
-          label="Character"
-          onClick={() => openOptions('collection')}
-        />
-        <NavButton
-          icon={<TrophyIcon />}
-          label={`${status.achievements.unlocked}/${status.achievements.total}`}
-          onClick={() => openOptions('achievements')}
-        />
-        <NavButton icon={<ChartIcon />} label="Stats" onClick={() => openOptions('statistics')} />
-        <NavButton icon={<GearIcon />} label="Settings" onClick={() => openOptions('general')} />
+        <NavButton icon={<ChartIcon />} label="Progress" onClick={() => openOptions('progress')} />
+        <NavButton icon={<GearIcon />} label="Settings" onClick={() => openOptions()} />
       </nav>
       {!status.onboardingComplete && (
         <button type="button" className="onboarding-link" onClick={() => openOptions('welcome')}>

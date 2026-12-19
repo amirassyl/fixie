@@ -1,19 +1,5 @@
 /** Core domain types shared by the background worker, content script and UI. */
 
-export const CHARACTER_COLORS = [
-  'orange',
-  'pink',
-  'purple',
-  'blue',
-  'green',
-  'yellow',
-  'red',
-] as const;
-/** Colors earned through achievements (cosmetic only). */
-export const UNLOCKABLE_COLORS = ['pastel'] as const;
-export const ALL_CHARACTER_COLORS = [...CHARACTER_COLORS, ...UNLOCKABLE_COLORS] as const;
-export type CharacterColor = (typeof ALL_CHARACTER_COLORS)[number];
-
 export const CHARACTER_SIZES = ['small', 'medium', 'large'] as const;
 export type CharacterSize = (typeof CHARACTER_SIZES)[number];
 
@@ -38,7 +24,7 @@ export type PauseMode = (typeof PAUSE_MODES)[number];
 export type DefaultPause = '15m' | '1h';
 
 /** Character designs; names and behaviour live in character/characters/designs.ts. */
-export const CHARACTER_DESIGNS = ['dot', 'tablin', 'fairy-frog', 'walking-fish'] as const;
+export const CHARACTER_DESIGNS = ['dot', 'fairy-frog', 'walking-fish'] as const;
 export type CharacterDesignId = (typeof CHARACTER_DESIGNS)[number];
 
 /** Countdown preset choices offered per site (seconds). */
@@ -67,7 +53,6 @@ export interface SiteRule {
 
 export interface CharacterSettings {
   design: CharacterDesignId;
-  color: CharacterColor;
   size: CharacterSize;
   intensity: AnimationIntensity;
   name: string;
@@ -308,31 +293,15 @@ export interface StreakInfo {
   todayDone: boolean;
 }
 
-// ---- Achievements & cosmetics ----------------------------------------------
+// ---- Achievements ----------------------------------------------------------
 
 export type AchievementCategory = 'focus' | 'streaks' | 'distractions' | 'time';
-
-export type CosmeticSlot = 'color' | 'hat' | 'accessory' | 'effect' | 'celebration';
-
-export interface Equipped {
-  hat: string | null;
-  accessory: string | null;
-  effect: string | null;
-  celebration: string | null;
-}
-
-export interface Inventory {
-  /** Cosmetic id → epoch ms it was unlocked. */
-  unlocked: Record<string, number>;
-  equipped: Equipped;
-}
 
 /** Achievement id → epoch ms it was unlocked. */
 export type AchievementRecord = Record<string, number>;
 
 export interface UnlockEvent {
   achievementId: string;
-  rewardId: string | null;
   at: number;
 }
 
@@ -351,8 +320,6 @@ export interface ApproachPlan {
   closeTimerSeconds: number;
   siteName: string;
   character: CharacterSettings;
-  /** Equipped cosmetics, already filtered to what's unlocked. */
-  cosmetics: Equipped;
   /** A focus session is running: the character says so. */
   focusActive: boolean;
   behavior: Pick<BehaviorSettings, 'slingshotEnabled' | 'soundEnabled' | 'reducedMotion' | 'speed'>;
@@ -410,7 +377,6 @@ export interface StatusSnapshot {
   } | null;
   lastClosed: LastClosedTab | null;
   character: CharacterSettings;
-  cosmetics: Equipped;
   focus: {
     kind: FocusKind;
     status: 'running' | 'paused';

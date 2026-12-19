@@ -7,8 +7,7 @@ import { GAPS_MS, nextDue } from '../recall/deck';
 import { sendToWorker } from '../shared/messages';
 import type { RecallItem } from '../shared/types';
 import { CharacterPreview } from '../ui/components/CharacterPreview';
-import { useAccent, useProgress, useRecallDeck, useSettings } from '../ui/hooks';
-import { effectiveColor, effectiveEquipped } from '../shared/cosmetics';
+import { useAccent, useRecallDeck, useSettings } from '../ui/hooks';
 
 const closedSite = new URLSearchParams(location.search).get('closed');
 
@@ -30,22 +29,20 @@ function useSingleReviewTab(): void {
 export function Review() {
   useSingleReviewTab();
   const { settings } = useSettings();
-  const { progress } = useProgress();
   const deck = useRecallDeck();
   const [item, setItem] = useState<RecallItem | null>(null);
   const [draft, setDraft] = useState('');
   const [shown, setShown] = useState(false);
   const [result, setResult] = useState<'got' | 'missed' | null>(null);
 
-  const color = settings && progress ? effectiveColor(settings, progress.inventory) : undefined;
-  useAccent(color);
+  useAccent(settings?.character.design);
 
   // Pick a question once; grading it moves it out of the due list but not off the page.
   useEffect(() => {
     if (!item && deck) setItem(nextDue(deck, Date.now()));
   }, [item, deck]);
 
-  if (!settings || !progress || !color || !deck) return null;
+  if (!settings || !deck) return null;
   const name = settings.character.name;
   const waiting = result ? nextDue(deck, Date.now()) : null;
 
@@ -70,11 +67,9 @@ export function Review() {
         <div className="review-stage stage">
           <CharacterPreview
             design={settings.character.design}
-            color={color}
             size={112}
             state={result === 'got' ? 'celebrating' : 'idle'}
             name={name}
-            cosmetics={effectiveEquipped(progress.inventory)}
           />
         </div>
         <div className="review-body">

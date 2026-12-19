@@ -1,11 +1,10 @@
 import { DESIGN_INFO } from '../../character/characters/designs';
-import { CHARACTER_DESIGNS, type CharacterColor, type CharacterDesignId } from '../../shared/types';
+import { CHARACTER_DESIGNS, type CharacterDesignId } from '../../shared/types';
 import { CharacterPreview } from './CharacterPreview';
 
 /** Choose a character, each shown moving. */
 export function DesignPicker(props: {
   value: CharacterDesignId;
-  color: CharacterColor;
   onChange(design: CharacterDesignId): void;
 }) {
   return (
@@ -19,7 +18,7 @@ export function DesignPicker(props: {
           aria-checked={props.value === id}
           onClick={() => props.onChange(id)}
         >
-          <CharacterPreview design={id} color={props.color} size={64} state="idle" />
+          <CharacterPreview design={id} size={64} state="idle" />
           <span className="design-name">{DESIGN_INFO[id].label}</span>
           <span className="design-desc">{DESIGN_INFO[id].desc}</span>
         </button>

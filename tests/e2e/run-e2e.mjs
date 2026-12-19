@@ -177,7 +177,6 @@ async function overlayInfo(page) {
     let character = null;
     let bubble = null;
     const buttons = [];
-    const cosmetics = [];
     let hostFound = false;
     const attrs = (n) =>
       Object.fromEntries(
@@ -192,7 +191,6 @@ async function overlayInfo(page) {
       const a = attrs(n);
       const cls = a.class ?? '';
       if (cls.includes('tb-character')) character = { node: n, ...a };
-      if (a['data-cosmetic']) cosmetics.push(a['data-cosmetic']);
       if (cls.includes('tb-bubble') && cls.includes('tb-on')) bubble = { node: n, text: text(n) };
       if (n.nodeName === 'BUTTON' && cls.includes('tb-btn'))
         buttons.push({ node: n, text: text(n) });
@@ -225,7 +223,6 @@ async function overlayInfo(page) {
       center,
       bubble: bubble?.text ?? null,
       buttons: visibleButtons,
-      cosmetics,
     };
   } finally {
     await cdp.detach();
@@ -272,11 +269,9 @@ async function main() {
   });
 
   const ext = await extPage(browser, extId, 'options/index.html');
-  // Hats, colors and the slingshot checks are about Tablin; the others have their own checks.
   await setSettings(ext, {
     delaySeconds: 5,
     onboardingComplete: true,
-    character: { design: 'tablin' },
   });
 
   let yt;
@@ -630,9 +625,13 @@ async function main() {
       );
       for (const id of ['instagram', 'tiktok', 'youtube', 'facebook', 'reddit', 'x'])
         assert(logos.includes(id), `logo ${id}`);
-      await ext.click('#websites button[aria-label^="Countdown for YouTube:"]');
-      await ext.waitForSelector('#websites .site-delay .chip');
-      const chips = await ext.$$('#websites .site-delay .chip');
+      await ext.evaluate(() => (location.hash = 'lab'));
+      await ext.waitForSelector('#lab-sites');
+      await ext.evaluate(() => document.getElementById('lab-sites').scrollIntoView());
+      await sleep(600); // smooth scrolling
+      await ext.click('#lab-sites button[aria-label^="Countdown for YouTube"]');
+      await ext.waitForSelector('#lab-sites .site-delay .chip');
+      const chips = await ext.$$('#lab-sites .site-delay .chip');
       await chips[chips.length - 1].click(); // Custom
       const input = await ext.waitForSelector(
         'input[aria-label="Countdown for YouTube: custom seconds"]',
@@ -655,9 +654,9 @@ async function main() {
         },
         { message: 'custom 27 saved' },
       );
-      await ext.evaluate(() => document.getElementById('websites').scrollIntoView());
+      await ext.evaluate(() => document.getElementById('lab-sites').scrollIntoView());
       await sleep(300);
-      await ext.screenshot({ path: join(shots, 'v2-websites.png') });
+      await ext.screenshot({ path: join(shots, 'settings-lab.png') });
       const page = await openSite(browser, 'https://www.youtube.com/watch?v=custom');
       const status = await waitFor(
         async () => {
@@ -753,7 +752,7 @@ async function main() {
   );
 
   await check(
-    'V2 focus: completes on its own (popup closed), celebrates, records stats, unlocks First Focus + Party Hat',
+    'V2 focus: completes on its own (popup closed), celebrates, records stats, unlocks First Focus',
     async () => {
       const snap = await waitFor(
         async () => {
@@ -771,9 +770,7 @@ async function main() {
       assert(Math.abs(stats.totalFocusMinutes - 1) < 0.01, `minutes ${stats.totalFocusMinutes}`);
       const achievements = await local('achievements');
       assert(achievements['first-focus'], 'first-focus unlocked');
-      const inv = await local('inventory');
-      assert(inv.unlocked['hat:party'], 'party hat unlocked');
-      assert(!inv.unlocked['hat:crown'], 'no unearned rewards');
+      assert(!achievements['week-warrior'], 'nothing unearned');
       const popup = await extPage(browser, extId, 'popup/index.html');
       await popup.setViewport({ width: 380, height: 640 });
       await popup.waitForSelector('.unlock-toast');
@@ -801,33 +798,17 @@ async function main() {
     },
   );
 
-  await check('V2 collection: equip the Party Hat; achievements & collection render', async () => {
-    await ext.reload({ waitUntil: 'domcontentloaded' });
-    await ext.waitForSelector('#collection .item');
-    await ext.click('#collection button[aria-label^="Party Hat."]');
-    await waitFor(async () => (await local('inventory')).equipped.hat === 'hat:party', {
-      message: 'hat equipped',
-    });
-    // Locked items can't be equipped.
-    await ext.click('#collection button[aria-label^="Little Crown."]');
-    await sleep(500);
-    assert((await local('inventory')).equipped.hat === 'hat:party', 'locked crown not equipped');
-    await ext.evaluate(() => document.getElementById('collection').scrollIntoView());
-    await sleep(500);
-    await ext.screenshot({ path: join(shots, 'v2-collection.png') });
-    await ext.evaluate(() => document.getElementById('achievements').scrollIntoView());
-    await sleep(400);
-    await ext.screenshot({ path: join(shots, 'v2-achievements.png') });
-    await ext.evaluate(() => document.getElementById('statistics').scrollIntoView());
-    await sleep(400);
-    await ext.screenshot({ path: join(shots, 'v2-statistics.png') });
+  await check('progress page shows statistics and achievements', async () => {
+    await ext.evaluate(() => (location.hash = 'progress'));
+    await ext.waitForSelector('#achievements .ach.done');
+    assert((await ext.$$('#statistics .stat-tile')).length === 4, 'four numbers');
     await ext.evaluate(() => window.scrollTo(0, 0));
     await sleep(400);
-    await ext.screenshot({ path: join(shots, 'v2-focus.png') });
+    await ext.screenshot({ path: join(shots, 'settings-progress.png') });
   });
 
   await check(
-    'V2 regression: the hatted character still walks, charges and slingshots; safety window intact',
+    'V2 regression: the character still walks, charges and slingshots; safety window intact',
     async () => {
       // A first visit: by the third, the character is too fast to catch on purpose.
       await inExt(ext, () => chrome.storage.local.remove('escalation'));
@@ -839,11 +820,10 @@ async function main() {
         },
         { timeout: 30000, message: 'character moving' },
       );
-      assert(info.cosmetics.includes('hat:party'), `hat on page (${info.cosmetics})`);
       await sleep(900);
       const later = await overlayInfo(page);
       assert(later.center.x > info.center.x + 20, 'walks toward the exit');
-      await page.screenshot({ path: join(shots, 'v2-hat-walking.png') });
+      await page.screenshot({ path: join(shots, 'v2-walking.png') });
       const start = later.center;
       await page.mouse.move(start.x, start.y);
       await page.mouse.down();
@@ -865,10 +845,6 @@ async function main() {
         timeout: 8000,
         message: 'cancel window',
       });
-      assert(
-        (await overlayInfo(page)).cosmetics.includes('hat:party'),
-        'hat still attached after slingshot',
-      );
       await clickButton(page, 'Keep this tab');
       await sleep(4000);
       assert(await tabExists(browser, page), 'kept');
@@ -963,61 +939,50 @@ async function main() {
     await waitFor(async () => !(await overlayInfo(page)).hostFound, { message: 'overlay removed' });
     assert(!(await page.$('fixie-dot')), 'dot removed');
     await page.close();
-    await setSettings(ext, { character: { design: 'tablin' } });
   });
 
-  await check('settings page: choosing a character persists and hides the colors', async () => {
+  await check('settings page: choosing a character persists', async () => {
     await ext.setViewport({ width: 1180, height: 900 });
-    await ext.reload({ waitUntil: 'domcontentloaded' });
+    await ext.evaluate(() => (location.hash = 'settings'));
     await ext.waitForSelector('#character .design');
-    await (await ext.$$('#character .design'))[2].click();
-    await waitFor(
-      async () =>
-        (await inExt(ext, () => chrome.storage.local.get('settings'))).settings.character.design ===
-        'fairy-frog',
-      { message: 'frog saved' },
-    );
-    await waitFor(async () => !(await ext.$('#character .swatch')), { message: 'colors hidden' });
-    await ext.evaluate(() => document.getElementById('character').scrollIntoView());
+    await (await ext.$$('#character .design'))[1].click();
+    await waitFor(async () => (await local('settings')).character.design === 'fairy-frog', {
+      message: 'frog saved',
+    });
     await sleep(500);
     await ext.screenshot({ path: join(shots, 'settings-designs.png') });
-    await (await ext.$$('#character .design'))[1].click();
-    await ext.waitForSelector('#character .swatch');
   });
 
-  await check('settings page: choosing a color persists', async () => {
-    await ext.setViewport({ width: 1180, height: 900 });
-    await ext.reload({ waitUntil: 'domcontentloaded' });
-    await ext.waitForSelector('[aria-label="Lavender"]');
-    await ext.click('#character [aria-label="Lavender"]');
-    await waitFor(
-      async () =>
-        (await inExt(ext, () => chrome.storage.local.get('settings'))).settings.character.color ===
-        'purple',
-      { message: 'purple saved' },
-    );
-    await ext.evaluate(() => document.getElementById('character').scrollIntoView());
-    await sleep(400);
-    await ext.screenshot({ path: join(shots, 'settings-character.png') });
-  });
+  await check(
+    'five clicks on the version open the Lab, and Reset keeps main settings',
+    async () => {
+      assert(!(await ext.$('nav a[href="#lab"]')), 'hidden at first');
+      for (let i = 0; i < 5; i++) await ext.click('.version');
+      await ext.waitForSelector('.lab-head .btn');
+      await ext.click('.lab-head .btn');
+      await waitFor(
+        async () => (await local('settings')).sites.every((x) => x.delay.mode === 'inherit'),
+        { message: 'per-site countdowns back to default' },
+      );
+      const s = await local('settings');
+      assert(s.character.design === 'fairy-frog' && s.autoClose, 'main settings kept');
+    },
+  );
 
   await check('settings persist after restarting Chrome', async () => {
     await browser.close();
     ({ browser, extId } = await launch(executablePath));
     const page = await extPage(browser, extId, 'options/index.html');
     const { settings } = await inExt(page, () => chrome.storage.local.get('settings'));
-    assert(settings.character.color === 'purple', `color ${settings.character.color}`);
+    assert(settings.character.design === 'fairy-frog', `design ${settings.character.design}`);
     assert(settings.autoClose === true, 'autoClose persisted');
     assert(settings.delaySeconds === 5, 'delay persisted');
     const stats = (await inExt(page, () => chrome.storage.local.get('stats'))).stats;
     assert(stats.totalClosed >= 1, 'stats persisted');
     // V2 data
-    const yt = settings.sites.find((x) => x.id === 'youtube');
-    assert(yt.delay.mode === 'custom' && yt.delay.seconds === 27, 'custom delay persisted');
     const v2 = await inExt(page, () =>
-      chrome.storage.local.get(['inventory', 'achievements', 'focusHistory', 'schemaVersion']),
+      chrome.storage.local.get(['achievements', 'focusHistory', 'schemaVersion']),
     );
-    assert(v2.inventory.equipped.hat === 'hat:party', 'equipped hat persisted');
     assert(v2.achievements['first-focus'], 'achievements persisted');
     assert(v2.focusHistory.length === 1, 'focus history persisted');
     assert(v2.schemaVersion === 3, 'schema v3');

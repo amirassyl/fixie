@@ -61,12 +61,10 @@ export function StatusHeader(props: {
       <div className="stage hero-stage">
         <CharacterPreview
           design={status.character.design}
-          color={status.character.color}
           size={84}
           state={state}
           intensity={status.character.intensity}
           name={status.character.name}
-          cosmetics={status.cosmetics}
           onClick={() => {
             setCelebrate(true);
             setTimeout(() => setCelebrate(false), 1300);

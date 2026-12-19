@@ -8,14 +8,12 @@ import {
 import { matchSite } from '../detection/website-detector';
 import { nextDue } from '../recall/deck';
 import { ACHIEVEMENTS } from '../shared/achievements';
-import { effectiveColor, effectiveEquipped } from '../shared/cosmetics';
 import { baseDelayMs, siteDelaySeconds } from '../shared/settings';
 import { bumpDay, focusStreak, pruneStats, todayStats, touchDay } from '../shared/stats';
 import type { TablinStore } from '../shared/storage';
 import type {
   CloseResult,
   FocusState,
-  Inventory,
   WatchSession,
   LastClosedTab,
   PauseMode,
@@ -66,7 +64,6 @@ interface Ctx {
   /** A break is running and the user chose to relax interceptions during breaks. */
   relaxing: boolean;
   focus: FocusState;
-  inventory: Inventory;
   /** The question to ask next, if one is due. */
   recall: RecallItem | null;
   tabs: Record<string, TabRecord>;
@@ -108,11 +105,10 @@ export class DistractionManager {
 
   private async load(): Promise<Ctx> {
     const now = this.clock.now();
-    const [settings, tabs, focus, inventory, deck] = await Promise.all([
+    const [settings, tabs, focus, deck] = await Promise.all([
       this.store.getSettings(),
       this.store.getTabs(),
       this.store.getFocus(),
-      this.store.getInventory(),
       this.store.getRecall(),
     ]);
     const pause = await this.activePause(now);
@@ -126,7 +122,6 @@ export class DistractionManager {
       watching: settings.enabled && pause === null && !relaxing,
       relaxing,
       focus,
-      inventory,
       recall: settings.coach.recall ? nextDue(deck, now) : null,
       tabs,
       session,
@@ -201,8 +196,6 @@ export class DistractionManager {
         return {
           mode: 'appear',
           plan: buildPlan(rec.level, ctx.settings, site?.name ?? 'This site', {
-            color: effectiveColor(ctx.settings, ctx.inventory),
-            cosmetics: effectiveEquipped(ctx.inventory),
             focusActive:
               ctx.focus.current?.kind === 'focus' && ctx.focus.current.status === 'running',
           }),
@@ -695,8 +688,7 @@ export class DistractionManager {
             }
           : null,
       lastClosed: last && ctx.now - last.closedAt <= REOPEN_WINDOW_MS ? last : null,
-      character: { ...ctx.settings.character, color: effectiveColor(ctx.settings, ctx.inventory) },
-      cosmetics: effectiveEquipped(ctx.inventory),
+      character: ctx.settings.character,
       focus: fc
         ? {
             kind: fc.kind,

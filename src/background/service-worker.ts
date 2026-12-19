@@ -14,7 +14,6 @@ import {
   COACH_ENDPOINT,
   CUSTOM_SCRIPT_ID,
 } from '../shared/constants';
-import { COSMETICS_BY_ID, equip } from '../shared/cosmetics';
 import {
   createRouter,
   type Handlers,
@@ -87,7 +86,7 @@ const focus = new FocusManager({
   scheduleEnd: (endsAt, ticking) => void scheduleFocusEnd(endsAt, ticking),
   onSessionEnd: (entry, unlocks) => void notifySessionEnd(entry, unlocks),
   onChange: () => {
-    // Breaks may relax interception; cosmetics/messages may change.
+    // Breaks may relax interception; messages may change.
     void distraction.resyncAll().then(updateBadge);
   },
 });
@@ -145,13 +144,7 @@ async function notifySessionEnd(entry: FocusHistoryEntry, unlocks: UnlockEvent[]
     title = 'Break is over';
     message = `${name} is ready when you are.`;
   }
-  const earned = unlocks
-    .map((u) => {
-      const a = ACHIEVEMENTS_BY_ID.get(u.achievementId)?.name;
-      const r = u.rewardId ? COSMETICS_BY_ID.get(u.rewardId)?.name : null;
-      return a ? (r ? `${a} (unlocked ${r})` : a) : null;
-    })
-    .filter(Boolean);
+  const earned = unlocks.map((u) => ACHIEVEMENTS_BY_ID.get(u.achievementId)?.name).filter(Boolean);
   if (earned.length) message += ` Achievement: ${earned.join(', ')}!`;
   try {
     await chrome.notifications.create(`tablin-focus-${entry.id}`, {
@@ -167,13 +160,12 @@ async function notifySessionEnd(entry: FocusHistoryEntry, unlocks: UnlockEvent[]
 }
 
 async function progressSnapshot(): Promise<ProgressSnapshot> {
-  const [achievements, inventory, unseen, stats] = await Promise.all([
+  const [achievements, unseen, stats] = await Promise.all([
     store.getAchievements(),
-    store.getInventory(),
     store.getUnseenUnlocks(),
     store.getStats(),
   ]);
-  return { now: Date.now(), achievements, inventory, unseen, stats };
+  return { now: Date.now(), achievements, unseen, stats };
 }
 
 /** Rewrites a flagged prompt. Anything short of success falls back to a built-in rewrite. */
@@ -231,12 +223,6 @@ const handlers: Handlers = {
   FOCUS_END: () => focus.end(),
   FOCUS_ACK: () => focus.acknowledge(),
   PROGRESS_GET: () => serial.run(progressSnapshot),
-  EQUIP: (msg) =>
-    serial.run(async () => {
-      const result = equip(await store.getInventory(), msg.slot, msg.id);
-      if (result.ok) await store.setInventory(result.inventory);
-      return result;
-    }),
   ACK_UNLOCKS: () =>
     serial.run(async () => {
       await store.setUnseenUnlocks([]);
@@ -291,7 +277,7 @@ chrome.tabs.onReplaced.addListener((_added, removed) => {
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
-  if (changes[LOCAL_KEYS.settings] || changes[LOCAL_KEYS.inventory]) {
+  if (changes[LOCAL_KEYS.settings]) {
     after(() => distraction.resyncAll());
     after(updateBadge);
   }
@@ -317,7 +303,7 @@ function wireNotificationClicks(): void {
   notificationClicksWired = true;
   chrome.notifications.onClicked.addListener((id) => {
     if (!id.startsWith('tablin-focus-')) return;
-    void chrome.tabs.create({ url: chrome.runtime.getURL('options/index.html#focus') });
+    void chrome.tabs.create({ url: chrome.runtime.getURL('popup/index.html#focus') });
     void chrome.notifications.clear(id);
   });
 }

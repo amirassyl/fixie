@@ -4,12 +4,7 @@
  * same engine can drive the content-script overlay, the popup preview, or a
  * future native/desktop companion's web view.
  */
-import type {
-  AnimationIntensity,
-  CharacterColor,
-  CharacterDesignId,
-  Equipped,
-} from '../shared/types';
+import type { AnimationIntensity, CharacterDesignId } from '../shared/types';
 import { INTENSITY_FACTOR } from './CharacterAnimations';
 import {
   CharacterController,
@@ -28,7 +23,6 @@ import type { Vec } from './CharacterPhysics';
 export interface CharacterOptions {
   /** Which character. Default: the classic one. */
   design?: CharacterDesignId;
-  color: CharacterColor;
   sizePx: number;
   intensity: AnimationIntensity;
   reducedMotion: boolean;
@@ -38,8 +32,6 @@ export interface CharacterOptions {
   /** 'stage' = positioned in a full-viewport layer; 'preview' = sits in its container. */
   mode: 'stage' | 'preview';
   interactive: boolean;
-  /** Equipped cosmetics (hat, accessory, effect, celebration). */
-  cosmetics?: Partial<Equipped>;
   /** false = render a single still frame (for collection thumbnails). */
   animate?: boolean;
 }
@@ -65,11 +57,10 @@ export class Character {
     private readonly events: CharacterEvents = {},
   ) {
     this.win = doc.defaultView ?? window;
-    this.design = options.design ?? 'tablin';
+    this.design = options.design ?? 'dot';
     this.renderer = createRenderer(doc, options);
     this.renderer.element.classList.add(options.mode === 'stage' ? 'tb-stage' : 'tb-preview');
     this.renderer.setLabel(`${options.name}, your focus companion`);
-    if (options.cosmetics) this.renderer.setCosmetics(options.cosmetics);
     this.sound = new CharacterSound(options.sound);
 
     const layout: Layout =
@@ -84,7 +75,7 @@ export class Character {
         reducedMotion: options.reducedMotion,
         slingshot: options.slingshot,
         park: DESIGN_INFO[this.design].park,
-        glide: DESIGN_INFO[this.design].close !== null,
+        glide: true,
       },
       {
         ...events,
@@ -222,11 +213,6 @@ export class Character {
     this.controller.setLookTarget(point);
   }
 
-  setColor(color: CharacterColor): void {
-    this.options = { ...this.options, color };
-    this.renderer.setColor(color);
-  }
-
   setSize(sizePx: number): void {
     this.options = { ...this.options, sizePx };
     this.renderer.setSize(sizePx);
@@ -239,11 +225,6 @@ export class Character {
 
   setReducedMotion(reducedMotion: boolean): void {
     this.controller.setConfig({ reducedMotion });
-  }
-
-  setCosmetics(cosmetics: Partial<Equipped>): void {
-    this.options = { ...this.options, cosmetics };
-    this.renderer.setCosmetics(cosmetics);
   }
 
   /** Re-render one frame (used by still previews after a change). */
@@ -272,7 +253,7 @@ export class Character {
 export function sizeToPx(
   size: 'small' | 'medium' | 'large',
   viewportWidth: number,
-  design: CharacterDesignId = 'tablin',
+  design: CharacterDesignId = 'dot',
 ): number {
   const base = size === 'small' ? 60 : size === 'large' ? 90 : 74;
   const factor = viewportWidth < 700 ? 0.85 : 1;

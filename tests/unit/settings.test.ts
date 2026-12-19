@@ -3,6 +3,7 @@ import {
   baseDelayMs,
   createCustomSite,
   defaultSettings,
+  resetLab,
   validateSettings,
 } from '../../src/shared/settings';
 
@@ -60,12 +61,11 @@ describe('settings validation', () => {
     const s = validateSettings({
       enabled: 'yes',
       autoClose: 1,
-      character: { color: 'chartreuse', size: 'huge', intensity: 'max' },
+      character: { size: 'huge', intensity: 'max' },
       behavior: { resetFrequency: 'weekly', switchAway: 'explode' },
     });
     expect(s.enabled).toBe(true);
     expect(s.autoClose).toBe(false);
-    expect(s.character.color).toBe('orange');
     expect(s.character.size).toBe('medium');
     expect(s.behavior.resetFrequency).toBe('daily');
     expect(s.behavior.switchAway).toBe('pause');
@@ -134,5 +134,26 @@ describe('settings validation', () => {
     const yt = s.sites.find((x) => x.id === 'youtube')!;
     expect(baseDelayMs(s, yt)).toBe(5_000);
     expect(baseDelayMs(s, { ...yt, delay: { mode: 'custom', seconds: 27 } })).toBe(27_000);
+  });
+
+  it('resetting the Lab leaves the main settings alone', () => {
+    const s = defaultSettings();
+    s.autoClose = true;
+    s.delaySeconds = 9;
+    s.character = { design: 'walking-fish', name: 'Mochi', size: 'large', intensity: 'lively' };
+    s.sites[0] = { ...s.sites[0]!, enabled: false, delay: { mode: 'custom', seconds: 33 } };
+    s.behavior.speed = 2;
+    s.focus = { ...s.focus, focusMinutes: 50, notifications: true };
+    const r = resetLab(s);
+    expect(r).toMatchObject({ autoClose: true, delaySeconds: 9 });
+    expect(r.character).toEqual({
+      design: 'walking-fish',
+      name: 'Mochi',
+      size: 'medium',
+      intensity: 'normal',
+    });
+    expect(r.sites[0]).toMatchObject({ enabled: false, delay: { mode: 'inherit' } });
+    expect(r.behavior).toEqual(defaultSettings().behavior);
+    expect(r.focus).toMatchObject({ focusMinutes: 25, notifications: true });
   });
 });

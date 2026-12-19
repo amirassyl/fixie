@@ -157,7 +157,8 @@ button {
   background: var(--surface-2);
   border: 1px solid var(--line);
 }
-.segmented button {
+.segmented button,
+.segmented a {
   appearance: none;
   border: 0;
   background: transparent;
@@ -167,15 +168,18 @@ button {
   font-family: var(--font);
   font-weight: 600;
   font-size: 12.5px;
+  text-decoration: none;
   cursor: pointer;
   transition:
     background-color 140ms ease,
     color 140ms ease;
 }
-.segmented button:hover {
+.segmented button:hover,
+.segmented a:hover {
   color: var(--fg);
 }
-.segmented button[aria-checked='true'] {
+.segmented button[aria-checked='true'],
+.segmented a[aria-current='page'] {
   background: var(--surface);
   color: var(--fg);
   box-shadow: var(--shadow);
@@ -295,7 +299,7 @@ button {
 /* ---- Character picker ---- */
 .designs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 .design {
@@ -343,31 +347,6 @@ button {
   .designs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-
-/* ---- Color swatches ---- */
-.swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.swatch {
-  appearance: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 2px solid var(--surface);
-  box-shadow: 0 0 0 1px var(--line-strong);
-  cursor: pointer;
-  transition:
-    transform 140ms var(--ease),
-    box-shadow 140ms ease;
-}
-.swatch:hover {
-  transform: scale(1.08);
-}
-.swatch[aria-checked='true'] {
-  box-shadow: 0 0 0 2px var(--ink);
 }
 
 .text-input {
@@ -531,19 +510,6 @@ button {
 }
 .muted {
   color: var(--muted);
-}
-.swatch {
-  display: inline-grid;
-  place-items: center;
-  color: rgba(0, 0, 0, 0.55);
-}
-.swatch.locked {
-  cursor: not-allowed;
-  opacity: 0.55;
-  filter: saturate(0.6);
-}
-.swatch.locked:hover {
-  transform: none;
 }
 
 /* ---- Meters ---- */
@@ -764,10 +730,6 @@ button {
 .unlock-text strong {
   font-family: var(--font);
   font-size: 15px;
-}
-.unlock-reward {
-  font-size: 12px;
-  color: var(--fg-2);
 }
 .unlock-actions {
   display: flex;

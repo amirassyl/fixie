@@ -1,5 +1,4 @@
 import { ACHIEVEMENTS_BY_ID } from '../../shared/achievements';
-import { COSMETICS_BY_ID } from '../../shared/cosmetics';
 import type { UnlockEvent } from '../../shared/types';
 import { AchievementBadge } from './AchievementBadge';
 
@@ -9,7 +8,6 @@ export function UnlockToast(props: { unseen: UnlockEvent[]; onDismiss(): void; o
   const first = props.unseen[props.unseen.length - 1]!;
   const a = ACHIEVEMENTS_BY_ID.get(first.achievementId);
   if (!a) return null;
-  const reward = first.rewardId ? COSMETICS_BY_ID.get(first.rewardId) : null;
   const more = props.unseen.length - 1;
   return (
     <div className="unlock-toast" role="status" aria-live="polite">
@@ -19,7 +17,6 @@ export function UnlockToast(props: { unseen: UnlockEvent[]; onDismiss(): void; o
           Achievement unlocked{more > 0 ? ` (+${more} more)` : ''}
         </span>
         <strong>{a.name}</strong>
-        {reward && <span className="unlock-reward">New for your companion: {reward.name}</span>}
       </div>
       <div className="unlock-actions">
         {props.onView && (

@@ -135,7 +135,10 @@ async function main() {
     ['settings.schemaVersion = 2', s.schemaVersion === 2],
     ['autoClose kept', s.autoClose === true],
     ['global delay kept', s.delaySeconds === 20],
-    ['color & name kept', s.character.color === 'purple' && s.character.name === 'Mochi'],
+    [
+      'name kept, dot replaces the old character',
+      s.character.design === 'dot' && s.character.name === 'Mochi',
+    ],
     ['behavior kept', s.behavior.slingshotEnabled === false],
     ['youtube toggle kept', site('youtube').enabled === false],
     [
@@ -160,10 +163,6 @@ async function main() {
     [
       'no unearned achievements',
       !data.achievements?.protector && !data.achievements?.['first-focus'],
-    ],
-    [
-      'inventory initialised empty',
-      !!data.inventory && Object.keys(data.inventory.unlocked).length === 0,
     ],
     [
       'worker healthy with migrated data',

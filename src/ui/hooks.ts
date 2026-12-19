@@ -3,7 +3,7 @@ import { validateDeck } from '../recall/deck';
 import { sendToWorker, type ProgressSnapshot } from '../shared/messages';
 import { LOCAL_KEYS, loadSettings, saveSettings } from '../shared/storage';
 import type { FocusSnapshot, RecallItem, Settings, StatusSnapshot } from '../shared/types';
-import { paletteFor } from '../character/characters/palette';
+import { DESIGN_INFO } from '../character/characters/designs';
 
 /** Live settings from chrome.storage.local, with validated saves. */
 export function useSettings() {
@@ -71,11 +71,13 @@ export function useStatus(intervalMs = 1000) {
   return { status, setStatus, refresh, error };
 }
 
-/** Keeps the --accent CSS variable in sync with the character's color. */
-export function useAccent(color: Settings['character']['color'] | undefined) {
+/** Colors the page to match the character. The dot is plain ink, so it also works in dark mode. */
+export function useAccent(design: Settings['character']['design'] | undefined) {
   useEffect(() => {
-    if (color) document.documentElement.style.setProperty('--accent', paletteFor(color).accent);
-  }, [color]);
+    if (!design) return;
+    const accent = design === 'dot' ? 'var(--ink)' : DESIGN_INFO[design].accent;
+    document.documentElement.style.setProperty('--accent', accent);
+  }, [design]);
 }
 
 /** Ticks every second (for "3m left" labels). */
@@ -126,7 +128,7 @@ export function useFocus(intervalMs = 1000) {
   return { snap, setSnap, refresh };
 }
 
-/** Achievements, inventory and stats; refreshes whenever they change in storage. */
+/** Achievements and stats; refreshes whenever they change in storage. */
 export function useProgress() {
   const [progress, setProgress] = useState<ProgressSnapshot | null>(null);
   const refresh = useCallback(async () => {
@@ -142,7 +144,6 @@ export function useProgress() {
       if (
         area === 'local' &&
         (changes[LOCAL_KEYS.achievements] ||
-          changes[LOCAL_KEYS.inventory] ||
           changes[LOCAL_KEYS.stats] ||
           changes[LOCAL_KEYS.unseenUnlocks])
       ) {

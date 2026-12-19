@@ -20,7 +20,6 @@ import {
   SPEED_SETTING_MIN,
 } from './constants';
 import {
-  ALL_CHARACTER_COLORS,
   ANIMATION_INTENSITIES,
   CHARACTER_DESIGNS,
   CHARACTER_SIZES,
@@ -39,7 +38,6 @@ import {
 
 export const DEFAULT_CHARACTER: CharacterSettings = {
   design: 'dot',
-  color: 'orange',
   size: 'medium',
   intensity: 'normal',
   name: 'Fixie',
@@ -83,6 +81,23 @@ export function defaultSettings(): Settings {
     focus: { ...DEFAULT_FOCUS },
     coach: { enabled: true, useAI: true, recall: true },
     onboardingComplete: false,
+  };
+}
+
+/**
+ * Puts everything on the Lab page back to its default. What people choose on the main page
+ * (character, name, sites, countdown, closing, chatbots, notifications) stays.
+ */
+export function resetLab(settings: Settings): Settings {
+  const d = defaultSettings();
+  return {
+    ...settings,
+    closeTimerSeconds: d.closeTimerSeconds,
+    defaultPause: d.defaultPause,
+    sites: settings.sites.map((s) => ({ ...s, delay: { mode: 'inherit' } })),
+    character: { ...settings.character, size: d.character.size, intensity: d.character.intensity },
+    behavior: d.behavior,
+    focus: { ...d.focus, notifications: settings.focus.notifications },
   };
 }
 
@@ -284,7 +299,6 @@ export function validateSettings(raw: unknown): Settings {
     onboardingComplete: bool(raw.onboardingComplete, d.onboardingComplete),
     character: {
       design: oneOf(c.design, CHARACTER_DESIGNS, d.character.design),
-      color: oneOf(c.color, ALL_CHARACTER_COLORS, d.character.color),
       size: oneOf(c.size, CHARACTER_SIZES, d.character.size),
       intensity: oneOf(c.intensity, ANIMATION_INTENSITIES, d.character.intensity),
       name: cleanName(c.name, d.character.name),

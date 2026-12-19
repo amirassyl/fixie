@@ -1,12 +1,5 @@
-import { COSMETICS } from './cosmetics';
 import { bestWeekSessions, focusStreak } from './stats';
-import type {
-  AchievementCategory,
-  AchievementRecord,
-  Inventory,
-  Stats,
-  UnlockEvent,
-} from './types';
+import type { AchievementCategory, AchievementRecord, Stats, UnlockEvent } from './types';
 
 /** Measurable quantities achievements are defined over — all derived from stored data. */
 export interface ProgressMetrics {
@@ -211,11 +204,6 @@ export const CATEGORY_LABELS: Record<AchievementCategory, string> = {
   time: 'Time',
 };
 
-/** Cosmetic reward for an achievement, if any. */
-export function rewardFor(achievementId: string): string | null {
-  return COSMETICS.find((c) => c.unlockedBy === achievementId)?.id ?? null;
-}
-
 export function computeMetrics(stats: Stats, now: number): ProgressMetrics {
   return {
     completedSessions: stats.totalFocusSessions,
@@ -233,7 +221,6 @@ export interface AchievementProgress {
   /** 0..1 */
   ratio: number;
   unlockedAt: number | null;
-  rewardId: string | null;
 }
 
 export function progressList(
@@ -247,7 +234,6 @@ export function progressList(
       value: Math.min(value, a.target),
       ratio: Math.min(1, value / a.target),
       unlockedAt: record[a.id] ?? null,
-      rewardId: rewardFor(a.id),
     };
   });
 }
@@ -263,27 +249,20 @@ export function validateAchievements(raw: unknown): AchievementRecord {
 
 /**
  * Idempotent evaluation: unlocks every achievement whose condition is met and
- * isn't already unlocked, and grants missing rewards for unlocked achievements.
- * Running it twice changes nothing the second time.
+ * isn't already unlocked. Running it twice changes nothing the second time.
  */
 export function evaluateAchievements(
   metrics: ProgressMetrics,
   record: AchievementRecord,
-  inventory: Inventory,
   now: number,
-): { record: AchievementRecord; inventory: Inventory; events: UnlockEvent[] } {
+): { record: AchievementRecord; events: UnlockEvent[] } {
   const nextRecord = { ...record };
-  const unlocked = { ...inventory.unlocked };
   const events: UnlockEvent[] = [];
   for (const a of ACHIEVEMENTS) {
     if (nextRecord[a.id] === undefined && metrics[a.metric] >= a.target) {
       nextRecord[a.id] = now;
-      events.push({ achievementId: a.id, rewardId: rewardFor(a.id), at: now });
-    }
-    const reward = rewardFor(a.id);
-    if (nextRecord[a.id] !== undefined && reward && unlocked[reward] === undefined) {
-      unlocked[reward] = nextRecord[a.id]!;
+      events.push({ achievementId: a.id, at: now });
     }
   }
-  return { record: nextRecord, inventory: { ...inventory, unlocked }, events };
+  return { record: nextRecord, events };
 }

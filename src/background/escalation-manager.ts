@@ -3,12 +3,9 @@ import {
   MIN_ESCALATED_DELAY_MS,
   SPEED_MULTIPLIER_MAX,
 } from '../shared/constants';
-import { EMPTY_EQUIPPED } from '../shared/cosmetics';
 import { dayKey } from '../shared/stats';
 import type {
   ApproachPlan,
-  CharacterColor,
-  Equipped,
   BehaviorSettings,
   EscalationCurve,
   EscalationState,
@@ -97,8 +94,6 @@ export function messageForLevel(level: number, name: string): string | null {
 }
 
 export interface PlanExtras {
-  color?: CharacterColor;
-  cosmetics?: Equipped;
   focusActive?: boolean;
 }
 
@@ -122,8 +117,7 @@ export function buildPlan(
     autoClose: settings.autoClose,
     closeTimerSeconds: settings.closeTimerSeconds,
     siteName,
-    character: { ...character, color: extras.color ?? character.color },
-    cosmetics: { ...(extras.cosmetics ?? EMPTY_EQUIPPED) },
+    character: { ...character },
     focusActive,
     behavior: {
       slingshotEnabled: behavior.slingshotEnabled,

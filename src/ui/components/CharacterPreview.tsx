@@ -1,23 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { Character } from '../../character/Character';
 import type { CharacterState } from '../../character/CharacterStateMachine';
-import type {
-  AnimationIntensity,
-  CharacterColor,
-  CharacterDesignId,
-  Equipped,
-} from '../../shared/types';
+import type { AnimationIntensity, CharacterDesignId } from '../../shared/types';
 import '../../character/character.css';
 
 /** Mounts the real character engine in preview mode inside a React tree. */
 export function CharacterPreview(props: {
   design: CharacterDesignId;
-  color: CharacterColor;
   size: number;
   state: CharacterState;
   intensity?: AnimationIntensity;
   name?: string;
-  cosmetics?: Partial<Equipped>;
   onClick?(): void;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -29,7 +22,6 @@ export function CharacterPreview(props: {
     if (!host.current) return;
     const c = new Character(document, {
       design: props.design,
-      color: props.color,
       sizePx: props.size,
       intensity: props.intensity ?? 'normal',
       reducedMotion: reduced,
@@ -38,7 +30,6 @@ export function CharacterPreview(props: {
       name: props.name ?? 'Fixie',
       mode: 'preview',
       interactive: false,
-      cosmetics: props.cosmetics,
     });
     c.mount(host.current);
     c.preview(props.state);
@@ -51,13 +42,6 @@ export function CharacterPreview(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.design, props.size]);
 
-  useEffect(() => character.current?.setColor(props.color), [props.color]);
-  const cosmeticsKey = JSON.stringify(props.cosmetics ?? {});
-  useEffect(
-    () => character.current?.setCosmetics(props.cosmetics ?? {}),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cosmeticsKey],
-  );
   useEffect(() => character.current?.preview(props.state), [props.state]);
   useEffect(() => character.current?.setIntensity(props.intensity ?? 'normal'), [props.intensity]);
 

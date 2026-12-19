@@ -103,8 +103,7 @@ describe('storage migration v1 → v2', () => {
       onboardingComplete: true,
     });
     expect(s.character).toEqual({
-      design: 'tablin',
-      color: 'purple',
+      design: 'dot', // Tablin's own character was removed
       size: 'large',
       intensity: 'lively',
       name: 'Mochi',
@@ -159,7 +158,6 @@ describe('storage migration v1 → v2', () => {
       'first-rescue',
       'tab-guardian',
     ]);
-    expect((await store.getInventory()).unlocked).toEqual({});
   });
 
   it('is idempotent: a second run is a no-op, and even a forced re-run duplicates nothing', async () => {
@@ -186,7 +184,6 @@ describe('storage migration v1 → v2', () => {
     const local = new MemoryArea();
     local.data.set(LOCAL_KEYS.settings, { sites: 'nope', character: 42, delaySeconds: 'x' });
     local.data.set(LOCAL_KEYS.stats, null);
-    local.data.set(LOCAL_KEYS.inventory, { unlocked: 'bad' });
     await expect(migrateStorage(local, new MemoryArea(), NOW)).resolves.toMatchObject({
       migrated: true,
     });

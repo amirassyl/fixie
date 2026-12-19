@@ -12,7 +12,7 @@ Built at JAPAN BY CHOICE: Global Builders Hackathon (Beppu, December 19–20, 20
 - [x] Speeds up clearly each time you come back (up to 6×)
 - [x] Focus sessions that run until you stop them
 - [x] Recall: a review page asks about earlier work after Fixie closes a tab
-- [ ] New characters: dot, fairy frog, walking fish
+- [x] Three characters: a dot, a fairy frog and a walking fish
 - [ ] Goal and thinking score
 
 ## Run it
@@ -25,6 +25,9 @@ npm run build
 ```
 
 Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose `dist/`.
+
+Tuning options (speed, size, timing per site) live in a hidden Lab: click the version number at the
+bottom of Settings five times. **Reset the Lab** puts them back.
 
 Run all checks with `npm run check`, and the real-Chrome tests with `npm run test:e2e` and
 `npm run test:e2e:coach`.

@@ -4,7 +4,7 @@
  */
 import { Character } from '../character/Character';
 import characterCss from '../character/character.css?inline';
-import { paletteFor } from '../character/characters/palette';
+import { DESIGN_INFO } from '../character/characters/designs';
 import overlayCss from '../content/overlay/overlay.css?inline';
 import { prefersReducedMotion } from '../content/overlay/Overlay';
 import type { Settings } from '../shared/types';
@@ -60,7 +60,7 @@ export class CoachCard {
     root.adoptedStyleSheets = [sheet];
 
     const layer = this.el('div', 'tb-layer');
-    layer.style.setProperty('--tb-accent', paletteFor(settings.character.color).body);
+    layer.style.setProperty('--tb-accent', DESIGN_INFO[settings.character.design].accent);
     this.card = this.el('div', 'fx-card');
     this.card.tabIndex = -1;
     this.card.setAttribute('role', 'dialog');
@@ -82,7 +82,6 @@ export class CoachCard {
     const buddyBox = this.el('div', 'fx-buddy');
     this.buddy = new Character(doc, {
       design: settings.character.design,
-      color: settings.character.color,
       sizePx: BUDDY_PX,
       intensity: settings.character.intensity,
       reducedMotion: prefersReducedMotion(settings.behavior.reducedMotion, this.win),

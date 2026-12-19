@@ -1,15 +1,31 @@
 /**
- * Renderers for the characters that aren't the classic SVG rig: the dot and the two
- * drawings. They share the box you can grab, the slingshot ring and its label.
+ * Renderers for the characters: the dot and the two drawings. They share the box you can grab, the slingshot ring and its label.
  */
-import type { CharacterColor, CharacterDesignId, Equipped } from '../shared/types';
+import type { CharacterDesignId } from '../shared/types';
 import type { Pose } from './CharacterAnimations';
-import { CharacterRenderer, type RenderExtras } from './CharacterRenderer';
 import type { CharacterState } from './CharacterStateMachine';
 import { clamp, smoothing } from './CharacterPhysics';
 import { part } from './motion';
 import { DESIGN_INFO } from './characters/designs';
 import { DRAWN_RIGS, loadParts, type DrawnId, type Parts } from './characters/drawn-rigs';
+
+export interface RenderExtras {
+  /** 0..1 slingshot charge; draws the tension ring. */
+  charge: number;
+  /** e.g. "2.4×" — shown while charging. */
+  tensionLabel: string | null;
+  facing: 1 | -1;
+  state?: CharacterState;
+  time?: number;
+  /** Stride, in radians. */
+  phase?: number;
+  /** 0 = standing, 1 = as fast as it goes. */
+  speed?: number;
+  /** 0..1 through the closing move; null when not closing. */
+  act?: number | null;
+  /** Size of the swings (animation intensity and reduced motion). */
+  amount?: number;
+}
 
 /** A see-through ellipse around the dot, so the X can show through it. Page coordinates. */
 export interface Lens {
@@ -22,8 +38,6 @@ export interface Lens {
 export interface BodyRenderer {
   readonly element: HTMLDivElement;
   readonly size: number;
-  setColor(color: CharacterColor): void;
-  setCosmetics(equipped: Partial<Equipped>): void;
   setSize(px: number): void;
   setLabel(text: string): void;
   setPosition(x: number, y: number): void;
@@ -36,7 +50,6 @@ export interface BodyRenderer {
 
 export interface RendererOptions {
   design?: CharacterDesignId;
-  color: CharacterColor;
   sizePx: number;
   mode: 'stage' | 'preview';
 }
@@ -107,10 +120,6 @@ abstract class BaseRenderer implements BodyRenderer {
   get size(): number {
     return this.sizePx;
   }
-
-  // Colors and hats are made for the classic character.
-  setColor(_color: CharacterColor): void {}
-  setCosmetics(_equipped: Partial<Equipped>): void {}
 
   setSize(px: number): void {
     this.sizePx = px;
@@ -329,8 +338,7 @@ class DotRenderer extends BaseRenderer {
 }
 
 export function createRenderer(doc: Document, options: RendererOptions): BodyRenderer {
-  const design = options.design ?? 'tablin';
-  if (design === 'tablin') return new CharacterRenderer(doc, options);
+  const design = options.design ?? 'dot';
   if (design === 'dot') return new DotRenderer(doc, options.sizePx, options.mode);
   return new DrawnRenderer(doc, design, options.sizePx);
 }

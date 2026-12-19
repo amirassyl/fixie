@@ -1,12 +1,12 @@
 /**
  * Versioned storage migrations. Each step is idempotent: running the whole
  * migration twice (or on partially written / corrupted data) never duplicates
- * rewards or loses user data.
+ * achievements or loses user data.
  *
  *   v0  fresh install (nothing stored)
  *   v1  Tablin 0.1.x: settings.sites[].delaySeconds, stats.totalFocusSessions = browser sessions
  *   v2  Tablin 2.0: per-site DelayConfig, focus settings, focus timer state & history,
- *       achievements, inventory; stats.totalWatchSessions + focus totals
+ *       achievements; stats.totalWatchSessions + focus totals
  *   v3  Fixie: repeat visits speed up far more (max 6× instead of 2.2×)
  */
 import { computeMetrics, evaluateAchievements } from './achievements';
@@ -74,7 +74,6 @@ export async function migrateStorage(
   const existing = await local.get([
     LOCAL_KEYS.focus,
     LOCAL_KEYS.focusHistory,
-    LOCAL_KEYS.inventory,
     LOCAL_KEYS.achievements,
   ]);
   if (existing[LOCAL_KEYS.focus] === undefined) await store.setFocus(await store.getFocus());
@@ -85,11 +84,9 @@ export async function migrateStorage(
   const result = evaluateAchievements(
     computeMetrics(stats, now),
     await store.getAchievements(),
-    await store.getInventory(),
     now,
   );
   await store.setAchievements(result.record);
-  await store.setInventory(result.inventory);
   if (result.events.length > 0) {
     await store.setUnseenUnlocks([...(await store.getUnseenUnlocks()), ...result.events]);
   }

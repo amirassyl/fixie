@@ -4,7 +4,6 @@ import {
   computeMetrics,
   progressList,
 } from '../../shared/achievements';
-import { COSMETICS_BY_ID } from '../../shared/cosmetics';
 import type { ProgressSnapshot } from '../../shared/messages';
 import type { AchievementCategory } from '../../shared/types';
 import { AchievementBadge } from '../../ui/components/AchievementBadge';
@@ -29,11 +28,7 @@ export function AchievementsSection({ progress }: { progress: ProgressSnapshot |
   const fresh = new Set(progress.unseen.map((u) => u.achievementId));
 
   return (
-    <Section
-      id="achievements"
-      title="Achievements"
-      intro="Earned from what you actually do. Some come with a little reward for your companion."
-    >
+    <Section id="achievements" title="Achievements">
       <div className="card progress-summary">
         <div>
           <span className="stat-value">
@@ -62,7 +57,6 @@ export function AchievementsSection({ progress }: { progress: ProgressSnapshot |
               .map((p) => {
                 const a = p.achievement;
                 const done = p.unlockedAt !== null;
-                const reward = p.rewardId ? COSMETICS_BY_ID.get(p.rewardId) : null;
                 return (
                   <article
                     key={a.id}
@@ -94,12 +88,6 @@ export function AchievementsSection({ progress }: { progress: ProgressSnapshot |
                             {formatValue(a.metric, p.value)} / {formatValue(a.metric, a.target)}
                           </span>
                         </div>
-                      )}
-                      {reward && (
-                        <span className={`reward-pill ${done ? 'earned' : ''}`}>
-                          {done ? 'Reward: ' : 'Unlocks: '}
-                          {reward.name}
-                        </span>
                       )}
                     </div>
                   </article>

@@ -10,13 +10,7 @@ import {
 import { completionMessage } from '../../shared/focus-messages';
 import { sendToWorker } from '../../shared/messages';
 import { parseMinutes } from '../../shared/settings';
-import type {
-  AnimationIntensity,
-  CharacterColor,
-  CharacterDesignId,
-  Equipped,
-  FocusKind,
-} from '../../shared/types';
+import type { AnimationIntensity, CharacterDesignId, FocusKind } from '../../shared/types';
 import { formatClock, formatMinutes, useFocus } from '../hooks';
 import { CharacterPreview } from './CharacterPreview';
 import { FocusRing } from './FocusRing';
@@ -34,8 +28,6 @@ export function FocusPanel(props: {
   variant: 'compact' | 'full';
   name: string;
   design: CharacterDesignId;
-  color: CharacterColor;
-  cosmetics: Equipped;
   intensity?: AnimationIntensity;
 }) {
   const { snap, setSnap } = useFocus(1000);
@@ -160,10 +152,8 @@ export function FocusPanel(props: {
         <div className="focus-character">
           <CharacterPreview
             design={props.design}
-            color={props.color}
             size={full ? 150 : 96}
             state="celebrating"
-            cosmetics={props.cosmetics}
             intensity={props.intensity}
             name={props.name}
           />
@@ -232,10 +222,8 @@ export function FocusPanel(props: {
             {full && (
               <CharacterPreview
                 design={props.design}
-                color={props.color}
                 size={96}
                 state={charState}
-                cosmetics={props.cosmetics}
                 intensity={props.intensity}
                 name={props.name}
                 onClick={() => celebrate(900)}
@@ -301,10 +289,8 @@ export function FocusPanel(props: {
         <div className="focus-character">
           <CharacterPreview
             design={props.design}
-            color={props.color}
             size={150}
             state={charState}
-            cosmetics={props.cosmetics}
             intensity={props.intensity}
             name={props.name}
             onClick={() => celebrate(900)}

@@ -13,7 +13,6 @@ import { Character, sizeToPx } from '../../character/Character';
 import { exitMotion } from '../../character/BodyRenderer';
 import { DESIGN_INFO } from '../../character/characters/designs';
 import { STAGE, type Frame } from '../../character/CharacterController';
-import { paletteFor } from '../../character/characters/palette';
 import { dist, type Vec } from '../../character/CharacterPhysics';
 import characterCss from '../../character/character.css?inline';
 import overlayCss from './overlay.css?inline';
@@ -150,7 +149,7 @@ export class Overlay {
     this.root.append(this.layer);
 
     this.character = this.createCharacter(plan);
-    this.applyAccent(plan);
+    this.applyAccent();
     this.layout();
   }
 
@@ -173,7 +172,6 @@ export class Overlay {
       this.doc,
       {
         design: c.design,
-        color: c.color,
         sizePx: sizeToPx(c.size, this.win.innerWidth, c.design),
         intensity: c.intensity,
         reducedMotion: prefersReducedMotion(plan.behavior.reducedMotion, this.win),
@@ -182,7 +180,6 @@ export class Overlay {
         name: c.name,
         mode: 'stage',
         interactive: true,
-        cosmetics: plan.cosmetics,
       },
       {
         onArrived: () => this.arrived(),
@@ -196,11 +193,8 @@ export class Overlay {
     );
   }
 
-  private applyAccent(plan: ApproachPlan): void {
-    const { design } = this.character;
-    const accent =
-      design === 'tablin' ? paletteFor(plan.character.color).accent : DESIGN_INFO[design].accent;
-    this.layer.style.setProperty('--tb-accent', accent);
+  private applyAccent(): void {
+    this.layer.style.setProperty('--tb-accent', DESIGN_INFO[this.character.design].accent);
   }
 
   /** Keeps the X in step with the character: pressed, kicked away, or gone in a puff of stars. */
@@ -230,14 +224,12 @@ export class Overlay {
       width: `${STAGE.EXIT_SIZE}px`,
       height: `${STAGE.EXIT_SIZE}px`,
     });
-    const below =
-      (park ? STAGE.EXIT_TOP + STAGE.EXIT_SIZE / 2 + park.y + size / 2 : STAGE.TOP_MARGIN + size) +
-      22;
+    const below = STAGE.EXIT_TOP + STAGE.EXIT_SIZE / 2 + park.y + size / 2 + 22;
     Object.assign(this.chip.style, { top: `${below}px`, right: `${STAGE.EXIT_RIGHT}px` });
     Object.assign(this.bubble.style, { top: `${below}px`, right: `${STAGE.EXIT_RIGHT}px` });
     this.bubble.style.setProperty(
       '--tb-tail-right',
-      `${Math.round((park ? STAGE.EXIT_SIZE / 2 - park.x : STAGE.EXIT_SIZE + size * 0.42) - 6)}px`,
+      `${Math.round(STAGE.EXIT_SIZE / 2 - park.x - 6)}px`,
     );
   }
 
@@ -277,11 +269,9 @@ export class Overlay {
   /** Replace the plan (settings changed while visible). */
   update(plan: ApproachPlan): void {
     this.plan = plan;
-    this.character.setColor(plan.character.color);
-    this.character.setCosmetics(plan.cosmetics);
     this.character.setSound(plan.behavior.soundEnabled);
     this.character.setIntensity(plan.character.intensity);
-    this.applyAccent(plan);
+    this.applyAccent();
   }
 
   private announce(text: string): void {

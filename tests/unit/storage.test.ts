@@ -12,14 +12,14 @@ describe('storage persistence', () => {
       ...defaultSettings(),
       autoClose: true,
       delaySeconds: 30,
-      character: { ...defaultSettings().character, color: 'purple' },
+      character: { ...defaultSettings().character, design: 'walking-fish' },
     });
     // Simulate Chrome restart: session storage is wiped, local storage remains.
     const after = new TablinStore(local, new MemoryArea());
     const s = await after.getSettings();
     expect(s.autoClose).toBe(true);
     expect(s.delaySeconds).toBe(30);
-    expect(s.character.color).toBe('purple');
+    expect(s.character.design).toBe('walking-fish');
   });
 
   it('validates on write and on read', async () => {

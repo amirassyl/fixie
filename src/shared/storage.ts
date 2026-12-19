@@ -1,7 +1,6 @@
 import { validateDeck } from '../recall/deck';
 import { validateAchievements } from './achievements';
 import { STORAGE_SCHEMA_VERSION } from './constants';
-import { validateInventory } from './cosmetics';
 import { validateSettings } from './settings';
 import { emptyStats, validateStats } from './stats';
 import {
@@ -11,7 +10,6 @@ import {
   type EscalationState,
   type FocusHistoryEntry,
   type FocusState,
-  type Inventory,
   type LastClosedTab,
   type OpenFocus,
   type PauseState,
@@ -41,7 +39,6 @@ export const LOCAL_KEYS = {
   focus: 'focus',
   focusHistory: 'focusHistory',
   achievements: 'achievements',
-  inventory: 'inventory',
   unseenUnlocks: 'unseenUnlocks',
   /** Optional override of COACH_ENDPOINT, for a local or self-hosted server. */
   coachEndpoint: 'coachEndpoint',
@@ -168,8 +165,8 @@ export class TablinStore {
   }
 
   /**
-   * Clears counters, focus history and escalation. Achievements and unlocked
-   * cosmetics are kept: they were earned, and resetting numbers shouldn't take them away.
+   * Clears counters, focus history and escalation. Achievements are
+   * kept: they were earned, and resetting numbers shouldn't take them away.
    */
   async resetStats(): Promise<void> {
     await this.local.set({ [LOCAL_KEYS.stats]: emptyStats(), [LOCAL_KEYS.focusHistory]: [] });
@@ -237,7 +234,7 @@ export class TablinStore {
     await this.session.set({ [SESSION_KEYS.watchSession]: session });
   }
 
-  // ---- V2: focus, achievements, inventory -----------------------------------
+  // ---- V2: focus, achievements -----------------------------------
 
   async getFocus(): Promise<FocusState> {
     return validateFocusState(await this.getOne(this.local, LOCAL_KEYS.focus));
@@ -266,24 +263,12 @@ export class TablinStore {
     await this.local.set({ [LOCAL_KEYS.achievements]: record });
   }
 
-  async getInventory(): Promise<Inventory> {
-    return validateInventory(await this.getOne(this.local, LOCAL_KEYS.inventory));
-  }
-
-  async setInventory(inventory: Inventory): Promise<void> {
-    await this.local.set({ [LOCAL_KEYS.inventory]: inventory });
-  }
-
   /** Unlocks the user hasn't seen celebrated in the UI yet. */
   async getUnseenUnlocks(): Promise<UnlockEvent[]> {
     const raw = await this.getOne(this.local, LOCAL_KEYS.unseenUnlocks);
     if (!Array.isArray(raw)) return [];
     return raw.filter(
-      (e): e is UnlockEvent =>
-        isObj(e) &&
-        typeof e.achievementId === 'string' &&
-        isNum(e.at) &&
-        (e.rewardId === null || typeof e.rewardId === 'string'),
+      (e): e is UnlockEvent => isObj(e) && typeof e.achievementId === 'string' && isNum(e.at),
     );
   }
 

@@ -1,4 +1,3 @@
-import { isEquipSlot, type EquipSlot } from './cosmetics';
 import {
   FOCUS_KINDS,
   type AchievementRecord,
@@ -6,7 +5,6 @@ import {
   type CoachResult,
   type FocusKind,
   type FocusSnapshot,
-  type Inventory,
   type LastClosedTab,
   type PauseMode,
   type Stats,
@@ -46,7 +44,6 @@ export type UiMessage =
   | { type: 'FOCUS_END' }
   | { type: 'FOCUS_ACK' }
   | { type: 'PROGRESS_GET' }
-  | { type: 'EQUIP'; slot: EquipSlot; id: string | null }
   | { type: 'ACK_UNLOCKS' };
 
 export type TablinMessage = ContentMessage | UiMessage;
@@ -81,14 +78,12 @@ export interface ResponseMap {
   FOCUS_END: FocusSnapshot;
   FOCUS_ACK: FocusSnapshot;
   PROGRESS_GET: ProgressSnapshot;
-  EQUIP: { ok: true; inventory: Inventory } | { ok: false; error: string };
   ACK_UNLOCKS: ProgressSnapshot;
 }
 
 export interface ProgressSnapshot {
   now: number;
   achievements: AchievementRecord;
-  inventory: Inventory;
   unseen: UnlockEvent[];
   stats: Stats;
 }
@@ -119,7 +114,6 @@ const MESSAGE_TYPES: ReadonlySet<string> = new Set<MessageType>([
   'FOCUS_END',
   'FOCUS_ACK',
   'PROGRESS_GET',
-  'EQUIP',
   'ACK_UNLOCKS',
 ]);
 
@@ -172,8 +166,6 @@ export function isTablinMessage(value: unknown): value is TablinMessage {
           (typeof msg.minutes === 'number' && Number.isInteger(msg.minutes))) &&
         (msg.openEnded === undefined || typeof msg.openEnded === 'boolean')
       );
-    case 'EQUIP':
-      return isEquipSlot(msg.slot) && (msg.id === null || typeof msg.id === 'string');
     default:
       return true;
   }

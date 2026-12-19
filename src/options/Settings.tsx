@@ -1,152 +1,105 @@
 import { useEffect, useState } from 'react';
-import { effectiveColor, effectiveEquipped, emptyInventory } from '../shared/cosmetics';
 import { sendToWorker } from '../shared/messages';
 import { CharacterPreview } from '../ui/components/CharacterPreview';
 import { UnlockToast } from '../ui/components/UnlockToast';
 import { useAccent, useProgress, useSettings } from '../ui/hooks';
-import { AboutSection } from './components/AboutSection';
-import { AchievementsSection } from './components/AchievementsSection';
-import { BehaviorSection } from './components/BehaviorSection';
-import { CharacterSection } from './components/CharacterSection';
-import { CollectionSection } from './components/CollectionSection';
-import { FocusSection } from './components/FocusSection';
-import { GeneralSection } from './components/GeneralSection';
-import { StatsSection } from './components/StatsSection';
+import { Footer } from './components/Footer';
+import { LabPage } from './components/LabPage';
+import { ProgressPage } from './components/ProgressPage';
+import { SettingsPage } from './components/SettingsPage';
 import { Welcome } from './components/Welcome';
-import { WebsitesSection } from './components/WebsitesSection';
 
-const NAV = [
-  { id: 'focus', label: 'Focus' },
-  { id: 'general', label: 'General' },
-  { id: 'websites', label: 'Websites' },
-  { id: 'character', label: 'Character' },
-  { id: 'collection', label: 'Collection' },
-  { id: 'achievements', label: 'Achievements' },
-  { id: 'behavior', label: 'Behavior' },
-  { id: 'statistics', label: 'Statistics' },
-  { id: 'about', label: 'About' },
-] as const;
+type Page = 'settings' | 'progress' | 'lab';
+
+const LABELS: Record<Page, string> = { settings: 'Settings', progress: 'Progress', lab: 'Lab' };
+
+function pageFor(hash: string): Page {
+  if (hash === '#lab') return 'lab';
+  if (hash === '#progress' || hash === '#achievements') return 'progress';
+  return 'settings';
+}
 
 export function Settings() {
   const { settings, update } = useSettings();
   const { progress, setProgress } = useProgress();
   const [welcome, setWelcome] = useState(() => location.hash === '#welcome');
-  const [active, setActive] = useState<string>('focus');
-  const inventory = progress?.inventory ?? emptyInventory();
-  const color = settings ? effectiveColor(settings, inventory) : 'orange';
-  const cosmetics = effectiveEquipped(inventory);
-  useAccent(settings ? color : undefined);
+  const [page, setPage] = useState<Page>(() => pageFor(location.hash));
+  useAccent(settings?.character.design);
 
   useEffect(() => {
     if (settings && !settings.onboardingComplete) setWelcome(true);
   }, [settings]);
 
+  useEffect(() => {
+    const onHash = () => {
+      setPage(pageFor(location.hash));
+      window.scrollTo({ top: 0 });
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  // Deep links from the popup (#websites, #achievements, …): scroll once content exists.
   const loaded = settings !== null && progress !== null;
-
-  // Deep links from the popup (#focus, #achievements, …): scroll once content exists.
   useEffect(() => {
-    if (!loaded) return;
     const id = location.hash.slice(1);
-    if (id && id !== 'welcome')
-      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView());
+    if (loaded && id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView());
   }, [loaded]);
-
-  useEffect(() => {
-    const sections = NAV.map((n) => document.getElementById(n.id)).filter(
-      (x): x is HTMLElement => !!x,
-    );
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]) setActive(visible[0].target.id);
-      },
-      { rootMargin: '-20% 0px -60% 0px' },
-    );
-    sections.forEach((s) => observer.observe(s));
-    return () => observer.disconnect();
-  }, [loaded, welcome]);
 
   if (!settings) return <div className="page-loading">Loading…</div>;
 
+  if (welcome) {
+    return (
+      <main className="page">
+        <Welcome
+          settings={settings}
+          update={update}
+          onDone={() => {
+            setWelcome(false);
+            setPage('settings');
+            history.replaceState(null, '', location.pathname);
+            window.scrollTo({ top: 0 });
+          }}
+        />
+      </main>
+    );
+  }
+
+  const tabs: Page[] = page === 'lab' ? ['settings', 'progress', 'lab'] : ['settings', 'progress'];
+
   return (
-    <div className="layout">
-      <aside className="sidebar">
-        <div className="brand">
-          <CharacterPreview
-            design={settings.character.design}
-            color={color}
-            size={40}
-            state="idle"
-            name={settings.character.name}
-            cosmetics={cosmetics}
-          />
-          <div>
-            <div className="brand-name">Fixie</div>
-            <div className="brand-sub">{settings.character.name}'s home</div>
-          </div>
-        </div>
-        <nav aria-label="Sections">
-          {NAV.map((n) => (
-            <a
-              key={n.id}
-              href={`#${n.id}`}
-              className={active === n.id ? 'active' : ''}
-              aria-current={active === n.id ? 'true' : undefined}
-            >
-              {n.label}
+    <div className="page">
+      <header className="page-head">
+        <CharacterPreview
+          design={settings.character.design}
+          size={40}
+          state="idle"
+          name={settings.character.name}
+        />
+        <span className="brand-name">Fixie</span>
+        <nav className="segmented" aria-label="Pages">
+          {tabs.map((p) => (
+            <a key={p} href={`#${p}`} aria-current={page === p ? 'page' : undefined}>
+              {LABELS[p]}
             </a>
           ))}
         </nav>
-        {!welcome && (
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm replay"
-            onClick={() => setWelcome(true)}
-          >
-            Replay welcome
-          </button>
-        )}
-      </aside>
+      </header>
       <main className="content">
-        {progress && progress.unseen.length > 0 && (
-          <div className="toast-dock">
-            <UnlockToast
-              unseen={progress.unseen}
-              onView={() =>
-                document.getElementById('achievements')?.scrollIntoView({ behavior: 'smooth' })
-              }
-              onDismiss={() => void sendToWorker({ type: 'ACK_UNLOCKS' }).then(setProgress)}
-            />
-          </div>
-        )}
-        {welcome && (
-          <Welcome
-            settings={settings}
-            update={update}
-            onDone={() => {
-              setWelcome(false);
-              history.replaceState(null, '', location.pathname);
-              window.scrollTo({ top: 0 });
-            }}
-          />
-        )}
-        <FocusSection settings={settings} update={update} cosmetics={cosmetics} color={color} />
-        <GeneralSection settings={settings} update={update} />
-        <WebsitesSection settings={settings} update={update} />
-        <CharacterSection
-          settings={settings}
-          update={update}
-          progress={progress}
-          cosmetics={cosmetics}
-        />
-        <CollectionSection settings={settings} update={update} progress={progress} />
-        <AchievementsSection progress={progress} />
-        <BehaviorSection settings={settings} update={update} />
-        <StatsSection progress={progress} />
-        <AboutSection />
+        {page === 'settings' && <SettingsPage settings={settings} update={update} />}
+        {page === 'progress' && progress && <ProgressPage progress={progress} />}
+        {page === 'lab' && <LabPage settings={settings} update={update} />}
       </main>
+      <Footer onWelcome={() => setWelcome(true)} />
+      {progress && progress.unseen.length > 0 && (
+        <div className="toast-dock">
+          <UnlockToast
+            unseen={progress.unseen}
+            onView={() => (location.hash = 'progress')}
+            onDismiss={() => void sendToWorker({ type: 'ACK_UNLOCKS' }).then(setProgress)}
+          />
+        </div>
+      )}
     </div>
   );
 }
