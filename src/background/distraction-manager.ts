@@ -6,6 +6,7 @@ import {
   SNOOZE_MS,
 } from '../shared/constants';
 import { matchSite } from '../detection/website-detector';
+import { nextDue } from '../recall/deck';
 import { ACHIEVEMENTS } from '../shared/achievements';
 import { effectiveColor, effectiveEquipped } from '../shared/cosmetics';
 import { baseDelayMs, siteDelaySeconds } from '../shared/settings';
@@ -19,6 +20,7 @@ import type {
   LastClosedTab,
   PauseMode,
   PauseState,
+  RecallItem,
   Settings,
   SiteRule,
   StatusSnapshot,
@@ -50,6 +52,8 @@ export interface ManagerDeps {
   scheduleBackup?: (tabId: number, dueAt: number | null) => void;
   /** Called when pause/enabled state changes (badge, alarms). */
   onPauseChanged?: (pause: PauseState | null) => void;
+  /** Page that asks the due question after a tab is closed. */
+  reviewUrl?: string;
   /** Lock shared with the focus manager (a private one is created if omitted). */
   serial?: Serial;
 }
@@ -63,6 +67,8 @@ interface Ctx {
   relaxing: boolean;
   focus: FocusState;
   inventory: Inventory;
+  /** The question to ask next, if one is due. */
+  recall: RecallItem | null;
   tabs: Record<string, TabRecord>;
   session: WatchSession;
   outbox: Map<number, TabSync>;
@@ -102,11 +108,12 @@ export class DistractionManager {
 
   private async load(): Promise<Ctx> {
     const now = this.clock.now();
-    const [settings, tabs, focus, inventory] = await Promise.all([
+    const [settings, tabs, focus, inventory, deck] = await Promise.all([
       this.store.getSettings(),
       this.store.getTabs(),
       this.store.getFocus(),
       this.store.getInventory(),
+      this.store.getRecall(),
     ]);
     const pause = await this.activePause(now);
     const session = await this.ensureSession(now);
@@ -120,6 +127,7 @@ export class DistractionManager {
       relaxing,
       focus,
       inventory,
+      recall: settings.coach.recall ? nextDue(deck, now) : null,
       tabs,
       session,
       outbox: new Map(),
@@ -458,9 +466,18 @@ export class DistractionManager {
       await this.store.setStats(bumpDay(await this.store.getStats(), ctx.now, 'closed'));
       delete ctx.tabs[k];
       await this.commit(ctx);
+      // Opened first, so closing a window's only tab doesn't close the window.
+      if (ctx.recall) await this.openReview(closed);
       await this.tabs.remove(tabId);
       return { ok: true };
     });
+  }
+
+  /** Puts the due question where the closed tab was. Never gets in the way of closing. */
+  private async openReview({ siteName, windowId, index }: LastClosedTab): Promise<void> {
+    if (!this.deps.reviewUrl) return;
+    const url = `${this.deps.reviewUrl}?${new URLSearchParams({ closed: siteName })}`;
+    await this.tabs.create({ url, windowId, index: index + 1 }).catch(() => null);
   }
 
   /** "Not now": the character leaves and won't come back to this tab for SNOOZE_MS. */

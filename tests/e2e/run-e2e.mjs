@@ -334,7 +334,92 @@ async function main() {
     await yt.close();
   });
 
+  const setDeck = (items) => inExt(ext, (recall) => chrome.storage.local.set({ recall }), items);
+  const getDeck = () =>
+    inExt(ext, async () => (await chrome.storage.local.get('recall')).recall ?? []);
+  const question = (id, answer) => ({
+    id,
+    question: 'Which method fits x·eˣ, and why?',
+    answer,
+    createdAt: 1,
+    dueAt: 1,
+    streak: 0,
+  });
   await setSettings(ext, { autoClose: true, closeTimerSeconds: 0 });
+
+  const reviews = async () =>
+    (await browser.pages()).filter((p) => p.url().includes('/review/index.html'));
+  /** Lets Fixie close a distracting tab and returns the review page that replaces it. */
+  async function driftToReview(url) {
+    const page = await openSite(browser, url);
+    await waitFor(async () => !(await tabExists(browser, page)), {
+      timeout: 30000,
+      message: 'tab closed',
+    });
+    const review = await waitFor(async () => (await reviews()).at(-1), { message: 'review page' });
+    await review.waitForSelector('h1');
+    return review;
+  }
+  const textOf = (page) => page.evaluate(() => document.body.innerText);
+  const press = async (page, label) => {
+    const button = await page.waitForSelector(`::-p-xpath(//button[.="${label}"])`);
+    await button.click();
+  };
+
+  await check(
+    'review: opens once the tab is closed, hides the key point, saves "Got it"',
+    async () => {
+      await setDeck([question('q1', 'Integration by parts, because x gets simpler.')]);
+      const page = await driftToReview('https://www.youtube.com/watch?v=recall');
+      await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+      const asked = await textOf(page);
+      assert(/closed YouTube/.test(asked) && /Which method/.test(asked), asked);
+      assert(!/Integration by parts/.test(asked), 'key point hidden at first');
+      assert(await page.evaluate(() => document.visibilityState === 'visible'), 'in front');
+      await page.keyboard.type('By parts: x gets simpler');
+      assert(
+        (await page.$eval('textarea', (t) => t.value)) === 'By parts: x gets simpler',
+        'ready to type straight away',
+      );
+      await sleep(300);
+      await page.screenshot({ path: join(shots, 'review-question.png') });
+      await press(page, 'Show key point');
+      assert(/Integration by parts/.test(await textOf(page)), 'key point shown');
+      await page.screenshot({ path: join(shots, 'review-answer.png') });
+      await press(page, 'Got it');
+      await waitFor(async () => /sticking[^]*tomorrow/.test(await textOf(page)), {
+        message: 'thanks',
+      });
+      await sleep(300);
+      await page.screenshot({ path: join(shots, 'review-done.png') });
+      const [item] = await getDeck();
+      assert(item.streak === 1 && item.dueAt > Date.now() + 23 * 3600_000, JSON.stringify(item));
+      await press(page, 'Back to work');
+      await waitFor(async () => (await reviews()).length === 0, { message: 'review closed' });
+    },
+  );
+
+  await check('review: a question without a key point, "Not yet", then one more', async () => {
+    await setDeck([question('q2', ''), { ...question('q3', ''), question: 'Second?', dueAt: 2 }]);
+    const page = await driftToReview('https://www.reddit.com/r/recall');
+    await press(page, 'Not yet');
+    await press(page, 'One more question');
+    await waitFor(async () => /Second\?/.test(await textOf(page)), { message: 'second question' });
+    const wait = (await getDeck())[0].dueAt - Date.now();
+    assert(wait > 8 * 60_000 && wait < 11 * 60_000, `due in ${wait} ms`);
+  });
+
+  await check('review: an ignored page is replaced, and Skip keeps the question', async () => {
+    assert((await reviews()).length === 1, 'the last one is still open');
+    const page = await driftToReview('https://www.reddit.com/r/again');
+    await waitFor(async () => (await reviews()).length === 1, { message: 'only one review page' });
+    const [left] = await reviews();
+    assert(left === page || /Second/.test(await textOf(left)), 'the newest one stays');
+    await press(left, 'Skip');
+    await waitFor(async () => (await reviews()).length === 0, { message: 'review closed' });
+    assert((await getDeck())[1].dueAt === 2, 'still due');
+    await setDeck([]);
+  });
 
   await check('close timer 0 s (default): walks over and clicks the X with no wait', async () => {
     const page = await openSite(browser, 'https://www.reddit.com/r/instant');

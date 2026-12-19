@@ -109,6 +109,22 @@ export interface CoachSettings {
   enabled: boolean;
   /** Send flagged prompts to the coach server; off = built-in rewrites only. */
   useAI: boolean;
+  /** Open a question about earlier work after closing a distracting tab. */
+  recall: boolean;
+}
+
+/** A question about something the person worked on, and its key point ('' if there is none). */
+export interface RecallNote {
+  question: string;
+  answer: string;
+}
+
+export interface RecallItem extends RecallNote {
+  id: string;
+  createdAt: number;
+  dueAt: number;
+  /** "Got it" answers in a row. */
+  streak: number;
 }
 
 /** Fixie's pause, mirrored where chat pages can read it. `until: null` = until resumed. */
@@ -117,7 +133,7 @@ export interface CoachPause {
 }
 
 export type CoachResult =
-  | { ok: true; offloading: true; reason: string; rewrite: string }
+  | { ok: true; offloading: true; reason: string; rewrite: string; recall?: RecallNote }
   | { ok: true; offloading: false }
   /** Unavailable, slow or turned off: use the built-in rewrite. */
   | { ok: false };

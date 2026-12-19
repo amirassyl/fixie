@@ -1,4 +1,5 @@
 /** Background-side client for the coach server (server/). */
+import { cleanNote } from '../recall/deck';
 import type { CoachResult } from '../shared/types';
 
 export const COACH_TIMEOUT_MS = 6000;
@@ -40,7 +41,14 @@ export async function requestCoaching(
     const { reason, rewrite } = data;
     if (typeof reason !== 'string' || typeof rewrite !== 'string') return { ok: false };
     if (!reason.trim() || !rewrite.trim()) return { ok: false };
-    return { ok: true, offloading: true, reason: reason.trim(), rewrite: rewrite.trim() };
+    const recall = cleanNote({ question: data.recallQuestion, answer: data.recallAnswer });
+    return {
+      ok: true,
+      offloading: true,
+      reason: reason.trim(),
+      rewrite: rewrite.trim(),
+      ...(recall ? { recall } : {}),
+    };
   } catch {
     return { ok: false };
   }

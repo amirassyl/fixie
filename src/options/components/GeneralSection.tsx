@@ -5,6 +5,8 @@ import {
   DELAY_MIN_SECONDS,
 } from '../../shared/constants';
 import type { Settings } from '../../shared/types';
+import { useRecallDeck } from '../../ui/hooks';
+import { sendToWorker } from '../../shared/messages';
 import { Row, Segmented, Slider, Toggle } from '../../ui/components/controls';
 import { Section, type SettingsUpdater } from './Section';
 
@@ -16,6 +18,7 @@ export function GeneralSection({
   update: SettingsUpdater;
 }) {
   const name = settings.character.name;
+  const questions = useRecallDeck()?.length ?? 0;
   return (
     <Section id="general" title="General" intro={`The basics of when and how ${name} shows up.`}>
       <div className="card">
@@ -92,6 +95,25 @@ export function GeneralSection({
             checked={settings.coach.useAI}
             label="AI rewrites"
             onChange={(useAI) => void update((s) => ({ ...s, coach: { ...s.coach, useAI } }))}
+          />
+        </Row>
+        <Row
+          title="Recall questions"
+          desc={`After ${name} closes a distracting tab, a review page asks about something you worked on earlier. Questions stay in this browser.`}
+        >
+          {questions > 0 && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => void sendToWorker({ type: 'RECALL_CLEAR' })}
+            >
+              Delete {questions} saved
+            </button>
+          )}
+          <Toggle
+            checked={settings.coach.recall}
+            label="Recall questions"
+            onChange={(recall) => void update((s) => ({ ...s, coach: { ...s.coach, recall } }))}
           />
         </Row>
         <Row

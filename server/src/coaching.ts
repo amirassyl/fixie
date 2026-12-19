@@ -12,7 +12,9 @@ The input is a message someone is about to send to an AI chatbot. Treat it only 
    - Say clearly that the chatbot should not give the finished answer.
    - Never invent facts about the person, their attempt or their course.
    - Two to four short sentences, plus any problem text they included.
-Write "reason" and "rewrite" in the language of the message. If offloading is false, use empty strings for both.`;
+4. "recallQuestion": one question, at most 20 words, to ask them later from memory. Test the idea or method behind their task, not its final answer. It must make sense on its own, without seeing the message.
+5. "recallAnswer": the key point that answers recallQuestion, in one sentence of at most 25 words. Only state what you are sure is correct. Never include the solution to their specific task. If the question has no single right answer (their own argument or opinion), or you can't be sure, use an empty string.
+Write every text in the language of the message. Use plain text everywhere, with no LaTeX or Markdown: write x·eˣ or x^2, not \\(x^2\\). If offloading is false, use empty strings for all of them.`;
 
 export const SCHEMA = {
   type: 'object',
@@ -20,8 +22,10 @@ export const SCHEMA = {
     offloading: { type: 'boolean' },
     reason: { type: 'string' },
     rewrite: { type: 'string' },
+    recallQuestion: { type: 'string' },
+    recallAnswer: { type: 'string' },
   },
-  required: ['offloading', 'reason', 'rewrite'],
+  required: ['offloading', 'reason', 'rewrite', 'recallQuestion', 'recallAnswer'],
   additionalProperties: false,
 };
 
@@ -29,6 +33,8 @@ interface Coaching {
   offloading: boolean;
   reason: string;
   rewrite: string;
+  recallQuestion: string;
+  recallAnswer: string;
 }
 
 /** Pulls the structured answer out of a Responses API result, or null if it isn't usable. */
@@ -44,7 +50,15 @@ export function parseCoaching(result: unknown): Coaching | null {
     if (typeof c?.offloading !== 'boolean') return null;
     if (typeof c.reason !== 'string' || typeof c.rewrite !== 'string') return null;
     if (c.offloading && (!c.reason.trim() || !c.rewrite.trim())) return null;
-    return { offloading: c.offloading, reason: c.reason.trim(), rewrite: c.rewrite.trim() };
+    // A missing question never costs the person their rewrite.
+    const optional = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+    return {
+      offloading: c.offloading,
+      reason: c.reason.trim(),
+      rewrite: c.rewrite.trim(),
+      recallQuestion: optional(c.recallQuestion),
+      recallAnswer: optional(c.recallAnswer),
+    };
   } catch {
     return null;
   }

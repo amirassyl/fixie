@@ -127,6 +127,8 @@ async function main() {
     reason: 'You will remember this one if you take the first step.',
     rewrite:
       "I'm solving 3x + 5 = 20.\n\nPlease don't give me the answer. Ask what I'd try first, then give me one hint at a time.",
+    recallQuestion: 'How do you undo an addition in an equation?',
+    recallAnswer: 'Subtract the same number from both sides.',
   };
   let answer = () => ({ body: AI });
   const server = createServer((req, res) => {
@@ -211,6 +213,29 @@ async function main() {
     return page;
   }
   const FLAGGED = 'Solve this equation: 3x + 5 = 20';
+  const deck = () =>
+    ext.evaluate(async () => (await chrome.storage.local.get('recall')).recall ?? []);
+
+  await check('a recall question is saved only once the message is sent', async () => {
+    const page = await open('chatgpt.com');
+    await page.keyboard.type(FLAGGED);
+    await page.keyboard.press('Enter');
+    await ready(page);
+    await page.keyboard.press('Escape');
+    await gone(page);
+    assert((await deck()).length === 0, 'cancelled: nothing saved');
+    await page.keyboard.press('Enter');
+    await ready(page);
+    await press(page, 'Use this');
+    await gone(page);
+    const [item, ...rest] = await waitFor(async () => {
+      const d = await deck();
+      return d.length ? d : null;
+    }, 'the saved question');
+    assert(rest.length === 0 && item.question === AI.recallQuestion, JSON.stringify(item));
+    assert(item.answer === AI.recallAnswer, item.answer);
+    await page.close();
+  });
 
   for (const host of ['chatgpt.com', 'claude.ai', 'gemini.google.com']) {
     await check(`${host}: a normal message sends straight away and goes nowhere else`, async () => {

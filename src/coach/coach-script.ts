@@ -4,9 +4,10 @@
  *
  * Runs at document_start so these window listeners come before the page's own.
  */
+import { builtInNote } from '../recall/deck';
 import { LOCAL_KEYS } from '../shared/storage';
 import { validateSettings } from '../shared/settings';
-import type { CoachPause, CoachResult, Settings } from '../shared/types';
+import type { CoachPause, CoachResult, RecallNote, Settings } from '../shared/types';
 import { chatSiteFor, type ChatSite } from './chat-sites';
 import { CoachCard } from './CoachCard';
 import { findEditor, findSend, normalize, pressSend, readEditor, replaceText } from './editor';
@@ -20,6 +21,8 @@ class Coach {
   private paused: CoachPause | null = null;
   /** True while Fixie itself is changing or sending the message. */
   private busy = false;
+  /** The question to keep once this message is sent. */
+  private recall: RecallNote | null = null;
   /** Text the person already decided to send, if the Send button couldn't be pressed for them. */
   private approved: string | null = null;
 
@@ -101,12 +104,16 @@ class Coach {
       },
     });
     this.card = card;
+    this.recall = null;
 
     const result = (await chrome.runtime
       .sendMessage({ type: 'COACH_REWRITE', prompt: text })
       .catch(() => null)) as CoachResult | null;
     if (this.card !== card || this.busy) return; // already dismissed or sent
 
+    if (!result?.ok || result.offloading) {
+      this.recall = (result?.ok && result.recall) || builtInNote(text);
+    }
     if (result?.ok && !result.offloading) {
       // The quick check was too strict: send it as written.
       await this.sendOriginal(card, text);
@@ -162,6 +169,10 @@ class Coach {
 
   private async send(card: CoachCard, text: string): Promise<void> {
     const outcome = await pressSend(document, this.site, text, () => this.card === card);
+    if (outcome !== 'cancelled' && this.recall) {
+      void chrome.runtime.sendMessage({ type: 'RECALL_SAVE', ...this.recall }).catch(() => null);
+      this.recall = null;
+    }
     if (outcome !== 'failed') {
       if (this.card === card) this.close();
       findEditor(document, this.site)?.focus();

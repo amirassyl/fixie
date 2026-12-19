@@ -11,6 +11,8 @@ const fail = (msg) => {
   console.error(`✗ ${msg}`);
   process.exit(1);
 };
+/** Opened by the worker, so the manifest doesn't mention it. */
+const REVIEW_PAGE = 'review/index.html';
 const manifestPath = join(dist, 'manifest.json');
 if (!existsSync(manifestPath)) fail('dist/manifest.json missing');
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
@@ -19,6 +21,7 @@ const files = [
   manifest.background.service_worker,
   manifest.action.default_popup,
   manifest.options_ui.page,
+  REVIEW_PAGE,
   ...Object.values(manifest.icons),
   ...Object.values(manifest.action.default_icon),
   ...manifest.content_scripts.flatMap((c) => c.js),
@@ -30,7 +33,7 @@ for (const script of manifest.content_scripts.flatMap((c) => c.js)) {
   if (/^\s*(import|export)\s/m.test(content)) fail(`${script} contains ES module syntax`);
 }
 
-for (const page of [manifest.action.default_popup, manifest.options_ui.page]) {
+for (const page of [manifest.action.default_popup, manifest.options_ui.page, REVIEW_PAGE]) {
   const html = readFileSync(join(dist, page), 'utf8');
   for (const [, src] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
     if (/^(https?:)?\/\//.test(src)) fail(`${page} references remote resource ${src}`);
