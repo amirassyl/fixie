@@ -16,14 +16,14 @@ import { harness, MemoryArea, YT } from './helpers';
 describe('custom countdown parsing', () => {
   it.each([
     ['27', 27],
+    ['0', 0],
     [' 5 ', 5],
     ['60', 60],
   ])('accepts %j', (input, value) => expect(parseCustomDelay(input)).toEqual({ ok: true, value }));
 
   it.each([
     ['', 'Enter a number of seconds.'],
-    ['4', 'Choose between 5 and 60 seconds.'],
-    ['61', 'Choose between 5 and 60 seconds.'],
+    ['61', 'Choose between 0 and 60 seconds.'],
     ['12.5', 'Use a whole number of seconds.'],
     ['-10', 'Use a whole number of seconds.'],
     ['ten', 'Use a whole number of seconds.'],
@@ -47,7 +47,7 @@ describe('delay config', () => {
   it('validates stored configs and rejects out-of-range or malformed ones', () => {
     expect(validateDelay({ mode: 'custom', seconds: 27 })).toEqual({ mode: 'custom', seconds: 27 });
     expect(validateDelay({ mode: 'preset', seconds: 27 })).toEqual({ mode: 'custom', seconds: 27 });
-    expect(validateDelay({ mode: 'custom', seconds: 4 })).toEqual({ mode: 'inherit' });
+    expect(validateDelay({ mode: 'custom', seconds: -1 })).toEqual({ mode: 'inherit' });
     expect(validateDelay({ mode: 'custom', seconds: 61 })).toEqual({ mode: 'inherit' });
     expect(validateDelay({ mode: 'custom', seconds: 20.5 })).toEqual({ mode: 'inherit' });
     expect(validateDelay({ mode: 'sometimes' })).toEqual({ mode: 'inherit' });

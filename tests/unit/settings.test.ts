@@ -36,7 +36,7 @@ describe('settings validation', () => {
       delaySeconds: 1,
       behavior: { maxSpeedMultiplier: 99, speed: -3 },
     });
-    expect(s.delaySeconds).toBe(5);
+    expect(s.delaySeconds).toBe(1);
     expect(s.behavior.maxSpeedMultiplier).toBe(6);
     expect(s.behavior.speed).toBe(0.5);
     expect(validateSettings({ delaySeconds: 600 }).delaySeconds).toBe(60);

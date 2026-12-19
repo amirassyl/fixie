@@ -637,11 +637,11 @@ async function main() {
         'input[aria-label="Countdown for YouTube: custom seconds"]',
       );
       await input.click({ clickCount: 3 });
-      await input.type('4');
+      await input.type('61');
       await waitFor(
         async () =>
           (await ext.$eval('.custom-delay .field-hint', (e) => e.textContent)).includes(
-            'between 5 and 60',
+            'between 0 and 60',
           ),
         { message: 'validation error' },
       );

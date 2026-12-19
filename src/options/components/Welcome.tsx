@@ -6,9 +6,11 @@ import type { SettingsUpdater } from './Section';
 export function Welcome(props: { settings: Settings; update: SettingsUpdater; onDone(): void }) {
   const { settings, update } = props;
   const [step, setStep] = useState(0);
+  // The stricter choice helps most, so it comes first and is already picked.
+  const [autoClose, setAutoClose] = useState(true);
   const { name, design } = settings.character;
 
-  const finish = async (autoClose: boolean) => {
+  const finish = async () => {
     await update((s) => ({ ...s, autoClose, onboardingComplete: true }));
     props.onDone();
   };
@@ -39,17 +41,31 @@ export function Welcome(props: { settings: Settings; update: SettingsUpdater; on
       ) : (
         <>
           <h1>What should {name} do with a distracting tab?</h1>
-          <div className="mode-choices">
-            <button type="button" className="mode-choice" onClick={() => void finish(false)}>
-              <span className="mode-title">Just remind me</span>
-              <span className="row-desc">You decide whether to close it.</span>
-            </button>
-            <button type="button" className="mode-choice" onClick={() => void finish(true)}>
-              <span className="mode-title">Close the tab</span>
-              <span className="row-desc">
-                Press Esc to stop it. Pinned tabs, tabs playing audio and tabs with typed text stay
-                open.
+          <div className="mode-choices" role="radiogroup" aria-label="Distracting tabs">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={autoClose}
+              className="mode-choice"
+              onClick={() => setAutoClose(true)}
+            >
+              <span className="mode-title">
+                Close the tab <span className="pill">Recommended</span>
               </span>
+              <span className="row-desc">
+                You're back to work without having to decide. Press Esc to keep a tab. Pinned tabs,
+                tabs playing audio and tabs with typed text stay open.
+              </span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!autoClose}
+              className="mode-choice"
+              onClick={() => setAutoClose(false)}
+            >
+              <span className="mode-title">Just remind me</span>
+              <span className="row-desc">You close each tab yourself.</span>
             </button>
           </div>
           <p className="note">
@@ -60,6 +76,9 @@ export function Welcome(props: { settings: Settings; update: SettingsUpdater; on
           <div className="welcome-nav">
             <button type="button" className="btn btn-ghost" onClick={() => setStep(0)}>
               Back
+            </button>
+            <button type="button" className="btn btn-lg" onClick={() => void finish()}>
+              Start focusing
             </button>
           </div>
         </>

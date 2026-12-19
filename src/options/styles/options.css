@@ -171,6 +171,10 @@ kbd {
 .mode-choice:hover {
   border-color: var(--ink);
 }
+.mode-choice[aria-checked='true'] {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
 .mode-choice:active {
   transform: scale(0.99);
 }

@@ -56,7 +56,7 @@ export function SettingsPage({
               max={DELAY_MAX_SECONDS}
               step={1}
               label="Countdown in seconds"
-              format={(v) => `${v}s`}
+              format={(v) => (v === 0 ? 'Right away' : `${v}s`)}
               onChange={(delaySeconds) => void update((s) => ({ ...s, delaySeconds }))}
             />
           </Row>
@@ -65,8 +65,8 @@ export function SettingsPage({
               label="What happens next"
               value={settings.autoClose ? 'close' : 'remind'}
               options={[
-                { value: 'remind', label: 'Just remind me' },
                 { value: 'close', label: 'Close the tab' },
+                { value: 'remind', label: 'Just remind me' },
               ]}
               onChange={(v) => void update((s) => ({ ...s, autoClose: v === 'close' }))}
             />

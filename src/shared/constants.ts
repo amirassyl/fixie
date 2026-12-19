@@ -3,7 +3,7 @@ export const APP_NAME = 'Fixie';
 export const UPSTREAM_URL = 'https://github.com/Krishiv-Vaid/tablin';
 
 /** Countdown before the character appears (user-configurable range). */
-export const DELAY_MIN_SECONDS = 5;
+export const DELAY_MIN_SECONDS = 0;
 export const DELAY_MAX_SECONDS = 60;
 export const DEFAULT_DELAY_SECONDS = 5;
 
