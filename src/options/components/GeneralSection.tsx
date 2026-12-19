@@ -5,7 +5,7 @@ import {
   DELAY_MIN_SECONDS,
 } from '../../shared/constants';
 import type { Settings } from '../../shared/types';
-import { useRecallCount } from '../../ui/hooks';
+import { useRecallDeck } from '../../ui/hooks';
 import { sendToWorker } from '../../shared/messages';
 import { Row, Segmented, Slider, Toggle } from '../../ui/components/controls';
 import { Section, type SettingsUpdater } from './Section';
@@ -18,7 +18,7 @@ export function GeneralSection({
   update: SettingsUpdater;
 }) {
   const name = settings.character.name;
-  const questions = useRecallCount();
+  const questions = useRecallDeck()?.length ?? 0;
   return (
     <Section id="general" title="General" intro={`The basics of when and how ${name} shows up.`}>
       <div className="card">
@@ -99,7 +99,7 @@ export function GeneralSection({
         </Row>
         <Row
           title="Recall questions"
-          desc={`When ${name} catches you on a distracting site, it first asks about something you worked on earlier. Questions stay in this browser.`}
+          desc={`After ${name} closes a distracting tab, a review page asks about something you worked on earlier. Questions stay in this browser.`}
         >
           {questions > 0 && (
             <button

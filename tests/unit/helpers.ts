@@ -105,7 +105,14 @@ export async function harness(patch: (s: Settings) => Settings = (s) => s): Prom
   await store.setSettings(patch({ ...defaultSettings(), onboardingComplete: true }));
   const tabs = new FakeTabs();
   const clock = new TestClock();
-  const make = () => new DistractionManager({ store, tabs, clock, newId: () => `id-${++ids}` });
+  const make = () =>
+    new DistractionManager({
+      store,
+      tabs,
+      clock,
+      newId: () => `id-${++ids}`,
+      reviewUrl: REVIEW,
+    });
   const h: Harness = {
     local,
     session,
@@ -121,6 +128,7 @@ export async function harness(patch: (s: Settings) => Settings = (s) => s): Prom
   return h;
 }
 
+export const REVIEW = 'chrome-extension://fixie/review/index.html';
 export const YT = 'https://www.youtube.com/watch?v=abc';
 export const REDDIT = 'https://www.reddit.com/r/all';
 export const DOCS = 'https://docs.google.com/document/d/1';

@@ -11,7 +11,7 @@ Built at JAPAN BY CHOICE: Global Builders Hackathon (Beppu, December 19–20, 20
       Claude, Gemini; in English and Japanese)
 - [x] Speeds up clearly each time you come back (up to 6×)
 - [x] Focus sessions that run until you stop them
-- [x] Recall: asks about earlier work when you drift, at growing gaps
+- [x] Recall: a review page asks about earlier work after Fixie closes a tab
 - [ ] New characters: dot, fairy frog, walking fish
 - [ ] Goal and thinking score
 
@@ -45,11 +45,12 @@ suggestions are used.
 
 1. When you send a message Fixie paused, it keeps one question about the idea behind it. The
    question and key point come with the rewrite; without the server, a built-in question is used.
-2. The next time you drift to a distracting site, Fixie asks it before closing the tab or nudging.
+2. The next time Fixie closes a distracting tab, a review page opens in its place and asks it.
+   If no question is due, the tab just closes.
 3. "Got it" brings it back after 1, 3, 7, then 21 days. "Not yet" brings it back in 10 minutes.
 
-Questions stay in this browser. Turn recall off or delete them in Settings. An ignored question gives
-way after 20 seconds, so it can't be used to keep a tab open.
+Questions stay in this browser. Turn recall off or delete them in Settings. What you type
+on the review page is never saved or sent.
 
 ## Built on Tablin
 

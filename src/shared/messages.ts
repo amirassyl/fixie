@@ -23,10 +23,9 @@ export type ContentMessage =
   | { type: 'REQUEST_CLOSE'; trigger: 'auto' | 'manual'; hasUnsavedInput: boolean }
   | { type: 'SNOOZE_TAB' }
   | { type: 'COACH_REWRITE'; prompt: string }
-  | { type: 'RECALL_SAVE'; question: string; answer: string }
-  | { type: 'RECALL_GRADE'; id: string; got: boolean };
+  | { type: 'RECALL_SAVE'; question: string; answer: string };
 
-/** Messages sent by the popup and settings page. */
+/** Messages sent by the popup, settings and review pages. */
 export type UiMessage =
   | { type: 'GET_STATUS' }
   | { type: 'SET_ENABLED'; enabled: boolean }
@@ -37,6 +36,7 @@ export type UiMessage =
   | { type: 'CANCEL_ACTIVE' }
   | { type: 'REOPEN_LAST' }
   | { type: 'RESET_STATS' }
+  | { type: 'RECALL_GRADE'; id: string; got: boolean }
   | { type: 'RECALL_CLEAR' }
   // V2
   | { type: 'FOCUS_GET' }
@@ -131,7 +131,6 @@ const CONTENT_TYPES: ReadonlySet<string> = new Set<MessageType>([
   'SNOOZE_TAB',
   'COACH_REWRITE',
   'RECALL_SAVE',
-  'RECALL_GRADE',
 ]);
 
 /** Structural validation for anything arriving over chrome.runtime messaging. */

@@ -99,7 +99,6 @@ class TablinContent {
           trigger,
           hasUnsavedInput: this.unsaved.hasUnsavedInput(),
         })) ?? { ok: false, reason: 'not-tracked' },
-      onRecall: (id, got) => void this.send({ type: 'RECALL_GRADE', id, got }),
       onGone: () => {
         if (this.overlay === overlay) this.overlay = null;
       },

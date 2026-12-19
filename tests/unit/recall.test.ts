@@ -11,10 +11,9 @@ import {
   RETRY_MS,
   validateDeck,
 } from '../../src/recall/deck';
-import { isTablinMessage } from '../../src/shared/messages';
+import { isContentMessage, isTablinMessage } from '../../src/shared/messages';
 import { defaultSettings, validateSettings } from '../../src/shared/settings';
-import type { TabSync } from '../../src/shared/types';
-import { harness, YT } from './helpers';
+import { harness, REVIEW, YT } from './helpers';
 
 const NOW = 1_000_000;
 const note = (question: string, answer = 'Because.') => ({ question, answer });
@@ -69,25 +68,49 @@ describe('recall deck', () => {
   });
 });
 
-describe('asking on a distracting site', () => {
-  async function appear(recall: boolean, dueIn = 0) {
-    const h = await harness((s) => ({ ...s, coach: { ...s.coach, recall } }));
+describe('review page', () => {
+  async function close(recall: boolean, dueIn = 0, failCreate = false) {
+    const h = await harness((s) => ({
+      ...s,
+      autoClose: true,
+      coach: { ...s.coach, recall },
+    }));
     await h.store.setRecall(addNote([], note('Why?'), 'a', h.clock.now() + dueIn));
-    h.tabs.add({ id: 1, url: YT, active: true });
+    h.tabs.add({ id: 1, url: YT, active: true, windowId: 7, index: 3 });
     await h.manager.handlePageReady(1, YT);
     h.clock.advance(12_000);
-    const sync: TabSync = await h.manager.handleCountdownElapsed(1);
-    if (sync.mode !== 'appear') throw new Error(sync.mode);
-    return sync.plan.recall;
+    await h.manager.handleCountdownElapsed(1);
+    const order: string[] = [];
+    const { create, remove } = h.tabs;
+    h.tabs.create = async (props) => {
+      order.push('create');
+      if (failCreate) throw new Error('no window');
+      return create.call(h.tabs, props);
+    };
+    h.tabs.remove = async (id) => {
+      order.push('remove');
+      return remove.call(h.tabs, id);
+    };
+    expect(h.tabs.created).toEqual([]);
+    h.clock.advance(60_000);
+    expect(await h.manager.requestClose(1, 'auto', false)).toEqual({ ok: true });
+    expect(h.tabs.removed).toEqual([1]);
+    return { created: h.tabs.created, order };
   }
 
-  it('sends the due question with the appearance', async () => {
-    expect(await appear(true)).toEqual({ id: 'a', question: 'Why?', answer: 'Because.' });
+  it('opens in place of the closed tab, before it goes, when a question is due', async () => {
+    const { created, order } = await close(true);
+    expect(created).toEqual([{ url: `${REVIEW}?closed=YouTube`, windowId: 7, index: 4 }]);
+    expect(order).toEqual(['create', 'remove']);
   });
 
-  it('sends nothing when no question is due or the setting is off', async () => {
-    expect(await appear(true, 60_000)).toBeNull();
-    expect(await appear(false)).toBeNull();
+  it('stays away when no question is due or the setting is off', async () => {
+    expect((await close(true, 600_000)).created).toEqual([]);
+    expect((await close(false)).created).toEqual([]);
+  });
+
+  it('still closes the tab if the page cannot open', async () => {
+    expect((await close(true, 0, true)).order).toEqual(['create', 'remove']);
   });
 });
 
@@ -102,5 +125,7 @@ describe('recall setting and messages', () => {
     expect(isTablinMessage({ type: 'RECALL_SAVE', question: 'Q' })).toBe(false);
     expect(isTablinMessage({ type: 'RECALL_GRADE', id: 'a', got: true })).toBe(true);
     expect(isTablinMessage({ type: 'RECALL_GRADE', id: 'a', got: 'yes' })).toBe(false);
+    // Only Fixie's own pages may grade.
+    expect(isContentMessage({ type: 'RECALL_GRADE', id: 'a', got: true })).toBe(false);
   });
 });

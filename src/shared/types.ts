@@ -109,7 +109,7 @@ export interface CoachSettings {
   enabled: boolean;
   /** Send flagged prompts to the coach server; off = built-in rewrites only. */
   useAI: boolean;
-  /** Ask a quick question about earlier work when the person drifts to a distracting site. */
+  /** Open a question about earlier work after closing a distracting tab. */
   recall: boolean;
 }
 
@@ -355,8 +355,6 @@ export interface ApproachPlan {
   cosmetics: Equipped;
   /** A focus session is running: the character says so. */
   focusActive: boolean;
-  /** A question to ask on arrival, before closing or nudging. */
-  recall: (RecallNote & { id: string }) | null;
   behavior: Pick<BehaviorSettings, 'slingshotEnabled' | 'soundEnabled' | 'reducedMotion' | 'speed'>;
 }
 

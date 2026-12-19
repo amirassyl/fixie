@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 /**
- * Builds the extension pages (popup, options) and the background service worker.
+ * Builds the extension pages (popup, options, review) and the background service worker.
  * The content script is built separately (vite.content.config.ts) because Chrome
  * requires content scripts to be classic, self-contained scripts.
  */
@@ -22,6 +22,7 @@ export default defineConfig(({ mode }) => ({
       input: {
         popup: resolve(__dirname, 'src/popup/index.html'),
         options: resolve(__dirname, 'src/options/index.html'),
+        review: resolve(__dirname, 'src/review/index.html'),
         'service-worker': resolve(__dirname, 'src/background/service-worker.ts'),
       },
       output: {

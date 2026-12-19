@@ -52,6 +52,8 @@ export interface ManagerDeps {
   scheduleBackup?: (tabId: number, dueAt: number | null) => void;
   /** Called when pause/enabled state changes (badge, alarms). */
   onPauseChanged?: (pause: PauseState | null) => void;
+  /** Page that asks the due question after a tab is closed. */
+  reviewUrl?: string;
   /** Lock shared with the focus manager (a private one is created if omitted). */
   serial?: Serial;
 }
@@ -201,7 +203,6 @@ export class DistractionManager {
           plan: buildPlan(rec.level, ctx.settings, site?.name ?? 'This site', {
             color: effectiveColor(ctx.settings, ctx.inventory),
             cosmetics: effectiveEquipped(ctx.inventory),
-            recall: ctx.recall,
             focusActive:
               ctx.focus.current?.kind === 'focus' && ctx.focus.current.status === 'running',
           }),
@@ -465,9 +466,18 @@ export class DistractionManager {
       await this.store.setStats(bumpDay(await this.store.getStats(), ctx.now, 'closed'));
       delete ctx.tabs[k];
       await this.commit(ctx);
+      // Opened first, so closing a window's only tab doesn't close the window.
+      if (ctx.recall) await this.openReview(closed);
       await this.tabs.remove(tabId);
       return { ok: true };
     });
+  }
+
+  /** Puts the due question where the closed tab was. Never gets in the way of closing. */
+  private async openReview({ siteName, windowId, index }: LastClosedTab): Promise<void> {
+    if (!this.deps.reviewUrl) return;
+    const url = `${this.deps.reviewUrl}?${new URLSearchParams({ closed: siteName })}`;
+    await this.tabs.create({ url, windowId, index: index + 1 }).catch(() => null);
   }
 
   /** "Not now": the character leaves and won't come back to this tab for SNOOZE_MS. */

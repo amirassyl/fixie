@@ -76,6 +76,7 @@ const distraction = new DistractionManager({
   tabs,
   serial,
   scheduleBackup,
+  reviewUrl: chrome.runtime.getURL('review/index.html'),
   onPauseChanged: (pause) => void onPauseChanged(pause),
 });
 
