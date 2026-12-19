@@ -321,7 +321,7 @@ export interface UnlockEvent {
 }
 
 export type Gait = 'walk' | 'run';
-export type Mood = 'casual' | 'curious' | 'determined' | 'frustrated';
+export type Mood = 'casual' | 'determined' | 'frustrated';
 
 /** Everything the content script needs to run one appearance. */
 export interface ApproachPlan {

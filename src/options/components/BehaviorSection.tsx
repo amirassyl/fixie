@@ -112,7 +112,7 @@ export function BehaviorSection({
             onChange={(escalationEnabled) => setB({ escalationEnabled })}
           />
         </Row>
-        <Row title="Maximum speed" desc="The cap for the fifth and later visits.">
+        <Row title="Maximum speed" desc="The cap for the third and later visits.">
           <Slider
             value={b.maxSpeedMultiplier}
             min={SPEED_MULTIPLIER_MIN}

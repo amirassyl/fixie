@@ -98,8 +98,7 @@ export interface PoseContext {
   appear: number;
 }
 
-const moodExpression = (mood: Mood): Expression =>
-  mood === 'casual' ? 'happy' : mood === 'curious' ? 'neutral' : 'determined';
+const moodExpression = (mood: Mood): Expression => (mood === 'casual' ? 'happy' : 'determined');
 
 function gait(p: Pose, c: PoseContext, A: number, big: boolean): void {
   const s = Math.sin(c.phase);

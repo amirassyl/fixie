@@ -738,7 +738,7 @@ async function main() {
   await check(
     'V2 regression: the hatted character still walks, charges and slingshots; safety window intact',
     async () => {
-      // A first visit: by the fifth, the character is too fast to catch on purpose.
+      // A first visit: by the third, the character is too fast to catch on purpose.
       await inExt(ext, () => chrome.storage.local.remove('escalation'));
       const page = await openSite(browser, 'https://www.instagram.com/explore/');
       const info = await waitFor(

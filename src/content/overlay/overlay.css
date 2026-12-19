@@ -45,10 +45,10 @@
   display: grid;
   place-items: center;
   border-radius: 11px;
-  background: var(--tb-bg);
-  border: 1px solid var(--tb-line);
+  background: #dc2f2f;
+  border: 1px solid #b91f1f;
   box-shadow: var(--tb-shadow);
-  color: var(--tb-fg);
+  color: #fff;
   opacity: 0;
   transform: translateY(-6px) scale(0.9);
   transition:
@@ -69,8 +69,7 @@
 }
 .tb-exit.tb-pressed {
   transform: translateY(2px) scale(0.92);
-  background: var(--tb-btn);
-  color: var(--tb-btn-fg);
+  background: #a81818;
   animation: none;
 }
 .tb-exit-hint {

@@ -17,29 +17,27 @@ const behavior = (patch: Partial<BehaviorSettings> = {}) => ({
 });
 
 describe('escalation', () => {
-  it('levels go 1..5 and stay capped', () => {
-    expect([0, 1, 2, 3, 4, 5, 10, 999].map(levelForCount)).toEqual([1, 2, 3, 4, 5, 5, 5, 5]);
+  it('levels go 1..3 and stay capped', () => {
+    expect([0, 1, 2, 3, 4, 5, 10, 999].map(levelForCount)).toEqual([1, 2, 3, 3, 3, 3, 3, 3]);
     expect(levelForCount(-3)).toBe(1);
   });
 
-  it('speed starts at 1× and reaches exactly the configured max at level 5', () => {
+  it('speed starts at 1× and reaches exactly the configured max at level 3', () => {
     const b = behavior({ maxSpeedMultiplier: 2.5, escalationCurve: 'linear' });
     expect(speedMultiplierForLevel(1, b)).toBe(1);
-    expect(speedMultiplierForLevel(5, b)).toBe(2.5);
+    expect(speedMultiplierForLevel(3, b)).toBe(2.5);
     expect(speedMultiplierForLevel(50, b)).toBe(2.5);
   });
 
   it('speeds up clearly on every visit with the default settings', () => {
     const b = defaultSettings().behavior;
-    expect([1, 2, 3, 4, 5].map((l) => speedMultiplierForLevel(l, b))).toEqual([1, 1.8, 3, 4.5, 6]);
-    expect([1, 2, 3, 4, 5].map((l) => effectiveDelayMs(12_000, l, true))).toEqual([
-      12_000, 8_040, 5_040, 3_000, 1_500,
-    ]);
+    expect([1, 2, 3].map((l) => speedMultiplierForLevel(l, b))).toEqual([1, 3, 6]);
+    expect([1, 2, 3].map((l) => effectiveDelayMs(12_000, l, true))).toEqual([12_000, 5_040, 1_500]);
   });
 
   it('is monotonic for every curve', () => {
     for (const curve of ['gentle', 'linear', 'steep'] as const) {
-      const values = [1, 2, 3, 4, 5].map((l) =>
+      const values = [1, 2, 3].map((l) =>
         speedMultiplierForLevel(l, behavior({ escalationCurve: curve })),
       );
       for (let i = 1; i < values.length; i++) expect(values[i]!).toBeGreaterThan(values[i - 1]!);
@@ -79,19 +77,18 @@ describe('escalation', () => {
     expect(currentCount({ count: 4, periodKey: 'day:2026-11-23' }, 'day:2026-11-24')).toBe(0);
   });
 
-  it('plans escalate: walk → run → message → frustrated', () => {
+  it('plans escalate: walk → run → max speed', () => {
     const s = defaultSettings();
-    const plans = [1, 2, 3, 4, 5].map((l) => buildPlan(l, s, 'YouTube'));
+    const plans = [1, 2, 3].map((l) => buildPlan(l, s, 'YouTube'));
     expect(plans[0]).toMatchObject({
       gait: 'walk',
       mood: 'casual',
       message: null,
       speedMultiplier: 1,
     });
-    expect(plans[1]!.mood).toBe('curious');
-    expect(plans[2]).toMatchObject({ gait: 'run', mood: 'determined' });
-    expect(plans[3]!.message).toContain('Fourth');
-    expect(plans[4]).toMatchObject({
+    expect(plans[1]).toMatchObject({ gait: 'run', mood: 'determined' });
+    expect(plans[1]!.message).toContain('Back so soon');
+    expect(plans[2]).toMatchObject({
       mood: 'frustrated',
       speedMultiplier: s.behavior.maxSpeedMultiplier,
     });

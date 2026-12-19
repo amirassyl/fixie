@@ -70,12 +70,12 @@ describe('character controller', () => {
   });
 
   it('each repeat visit reaches the X clearly sooner', () => {
-    const times = [1, 1.8, 3, 4.5, 6].map((speedMultiplier) =>
+    const times = [1, 3, 6].map((speedMultiplier) =>
       travelTime(params({ speedMultiplier, gait: 'run' })),
     );
     for (let i = 1; i < times.length; i++) expect(times[i]!).toBeLessThan(times[i - 1]! * 0.85);
-    expect(times[4]!).toBeLessThan(times[0]! / 3);
-    expect(times[4]!).toBeGreaterThan(1); // still visible, and past the close guard
+    expect(times[2]!).toBeLessThan(times[0]! / 3);
+    expect(times[2]!).toBeGreaterThan(1); // still visible, and past the close guard
     if (process.env.SHOW_TIMES) console.warn('seconds to the X:', times);
   });
 

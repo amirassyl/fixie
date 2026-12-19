@@ -122,23 +122,32 @@ function makeFish(meta, height = 104) {
   };
 }
 
-/** The pointer from amirassyl.dev, scaled up to read from across a room. */
-function makeDot(rest = 24, grown = 76) {
+/**
+ * The pointer from amirassyl.dev, scaled up to read from across a room. It closes the tab the way
+ * a pointer does: settles on the X, lifts a little, pushes the button down, and lets go.
+ */
+function makeDot(rest = 24) {
   const node = document.createElement('div');
   node.className = 'dot';
-  return {
+  const rig = {
     node,
     blend: true,
-    at: 0.3,
-    actSeconds: 1.5,
+    at: 0.62, // the page goes once the button is released
+    actSeconds: 1.25,
+    size: rest,
+    /** How far the button is pushed in, 0..1. */
+    press: 0,
     draw({ t, speed, act }) {
       const a = act ?? 0;
-      const swell = act === null ? 0 : part(a, 0, 0.42) - part(a, 0.6, 1);
-      const gulp = act === null ? 0 : Math.sin(Math.PI * clamp((a - 0.4) / 0.3)) ** 2 * 0.12;
-      const size = rest + (grown - rest) * swell + Math.sin(t * 2.4) * 0.6;
+      const lift = part(a, 0.04, 0.26) - part(a, 0.28, 0.44);
+      const push = part(a, 0.28, 0.44) - part(a, 0.52, 0.72);
+      rig.press = part(a, 0.34, 0.46) - part(a, 0.52, 0.7);
+      rig.size = (rest + Math.sin(t * 2.4) * 0.5) * (1 + 0.16 * lift - 0.2 * push);
       const stretch = 1 + speed * 0.7;
-      node.style.width = node.style.height = `${size}px`;
-      node.style.transform = `translate(-50%, -50%) scale(${stretch * (1 - gulp)}, ${(1 / Math.sqrt(stretch)) * (1 - gulp)})`;
+      node.style.width = node.style.height = `${rig.size}px`;
+      node.style.transform = `translate(-50%, -50%) scale(${stretch}, ${1 / Math.sqrt(stretch)})`;
+      rig.stretch = stretch;
     },
   };
+  return rig;
 }

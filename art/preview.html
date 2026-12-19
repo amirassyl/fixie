@@ -24,7 +24,10 @@ h2 span{font-weight:400;color:var(--muted)}
 .page i{background:var(--block);border-radius:8px}
 .page i:nth-child(2){background:#f0b7a4}.page i:nth-child(5){background:#9fc3e0}
 .page b{grid-column:1/-1;font-size:20px;font-weight:600;line-height:1.2;align-self:center}
-.x{position:absolute;right:20px;top:70px;width:36px;height:36px;margin-top:-18px;border-radius:10px;border:1px solid var(--line);background:var(--x);display:grid;place-items:center}
+.x{position:absolute;right:20px;top:70px;width:36px;height:36px;margin-top:-18px;border-radius:10px;border:1px solid #b91f1f;background:#dc2f2f;color:#fff;box-shadow:0 2px 6px #0002;display:grid;place-items:center;overflow:hidden}
+/* Where the dot covers the button, red and white swap. */
+.x .under{position:absolute;inset:-1px;background:#fff;color:#dc2f2f;display:grid;place-items:center;clip-path:ellipse(0 0 at 50% 50%)}
+[data-id=dot] .x{z-index:2}
 .actor{position:absolute;left:0;top:0;will-change:transform}
 .actor.blend{mix-blend-mode:difference}
 .dot{position:absolute;border-radius:50%;background:#fff}
@@ -34,7 +37,7 @@ h2 span{font-weight:400;color:var(--muted)}
 <main>
 <header><h1>Fixie characters</h1>
 <fieldset id="visits" aria-label="Visit">
-<button data-v="0" aria-pressed="true">1st visit</button><button data-v="1" aria-pressed="false">3rd visit</button><button data-v="2" aria-pressed="false">5th visit</button>
+<button data-v="0" aria-pressed="true">1st visit</button><button data-v="1" aria-pressed="false">2nd visit</button><button data-v="2" aria-pressed="false">3rd visit</button>
 </fieldset>
 <button id="dark" aria-pressed="false">Dark page</button></header>
 <div id="lanes"></div>
@@ -43,7 +46,7 @@ h2 span{font-weight:400;color:var(--muted)}
 <script>
 const META = {"fairy-frog": {"width": 469, "height": 617, "parts": {"wings": {"x": 0, "y": 0, "w": 232, "h": 222, "joint": [138, 188]}, "legBack": {"x": 36, "y": 299, "w": 75, "h": 318, "joint": [76, 318]}, "legMid": {"x": 99, "y": 330, "w": 89, "h": 252, "joint": [126, 346]}, "legFront": {"x": 169, "y": 206, "w": 125, "h": 345, "joint": [203, 250]}, "armWand": {"x": 246, "y": 132, "w": 223, "h": 198, "joint": [268, 284]}, "body": {"x": 52, "y": 93, "w": 327, "h": 257, "joint": [234.5, 308.5]}}}, "walking-fish": {"width": 661, "height": 556, "parts": {"tail": {"x": 547, "y": 82, "w": 114, "h": 179, "joint": [560, 182]}, "legA": {"x": 146, "y": 214, "w": 155, "h": 342, "joint": [272, 250]}, "legB": {"x": 295, "y": 214, "w": 212, "h": 320, "joint": [326, 248]}, "body": {"x": 0, "y": 0, "w": 571, "h": 276, "joint": [330.5, 278.0]}}}};
 const CAST = [
-  ['Dot', 'your site pointer: glides, then swells and swallows the tab', makeDot(), 'dot'],
+  ['Dot', 'your site pointer: glides over and presses the X', makeDot(), 'dot'],
   ['Fairy frog', 'flies, then waves the wand', makeFrog(META['fairy-frog']), 'frog'],
   ['Walking fish', 'walks, then kicks the X', makeFish(META['walking-fish']), 'fish'],
 ];
@@ -52,6 +55,7 @@ let visit = 0;
 const lanes = CAST.map(([name, what, rig, id]) => {
   const section = document.createElement('section');
   section.innerHTML = `<h2>${name} <span>${what}</span></h2><div class="stage" data-id="${id}"><div class="page"><b>An endless feed of things to look at</b><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="x"><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3 11 11M11 3 3 11"/></svg></div></div>`;
+  if (id === 'dot') { const x = section.querySelector('.x'), u = document.createElement('div'); u.className = 'under'; u.append(x.firstChild.cloneNode(true)); x.append(u); }
   document.querySelector('#lanes').append(section);
   const stage = section.querySelector('.stage');
   const actor = document.createElement('div');
@@ -87,11 +91,15 @@ function step(l, t, dt) {
   if (l.id === 'fish') {
     l.x.style.transform = `translate(${k * 90}px, ${-k * 150}px) rotate(${k * 300}deg)`;
     l.page.style.transform = `translate(${k * 26}%, ${-k * 120}%) rotate(${k * 24}deg)`;
+  } else if (l.id === 'dot') {
+    l.x.style.transform = `translateY(${r.press * 2}px) scale(${(1 - r.press * 0.13) * (1 - k * 0.1)})`;
+    l.x.style.filter = `brightness(${1 - r.press * 0.22})`;
+    l.page.style.transform = `scale(${1 - k * 0.08})`;
   } else {
     l.x.style.transform = `scale(${1 - k})`;
     l.page.style.transform = `scale(${1 - k})`;
   }
-  l.x.style.opacity = l.page.style.opacity = l.id === 'frog' ? 1 - k : 1 - clamp(k * 1.2 - 0.2);
+  l.x.style.opacity = l.page.style.opacity = l.id !== 'fish' ? 1 - k : 1 - clamp(k * 1.2 - 0.2);
   l.phaseNow = l.phase;
   r.draw({ t, phase: l.phase, speed: l.speed, act });
   const y = l.id === 'dot' ? 70 : l.id === 'frog' ? 30 : 58;
@@ -99,6 +107,10 @@ function step(l, t, dt) {
   const show = l.mode === 'done' ? 1 - ease(clamp((l.time - 0.6) / 0.6)) : l.mode === 'walk' ? ease(clamp(l.time / 0.5)) : 1;
   l.actor.style.opacity = l.id === 'dot' ? 1 : show;
   l.actor.style.scale = l.id === 'dot' ? show : 1;
+  if (l.id === 'dot') {
+    const dx = start + l.pos - xMid, big = (r.size / 2) * show;
+    l.stage.querySelector('.under').style.clipPath = `ellipse(${big * r.stretch}px ${big / Math.sqrt(r.stretch)}px at calc(50% + ${dx}px) 50%)`;
+  }
 }
 /** For screenshots: jump every lane to one moment. */
 window.advance = (seconds) => { for (let i = 0; i < seconds * 60; i++) { clock += 1 / 60; lanes.forEach((l) => step(l, clock, 1 / 60)); } };

@@ -389,11 +389,11 @@ describe('escalation across visits', () => {
       h.tabs.tabs.delete(id);
     }
     expect(multipliers[0]).toBe(1);
-    for (let i = 1; i < 5; i++) expect(multipliers[i]!).toBeGreaterThan(multipliers[i - 1]!);
-    expect(multipliers[5]).toBe(multipliers[4]);
+    for (let i = 1; i < 3; i++) expect(multipliers[i]!).toBeGreaterThan(multipliers[i - 1]!);
+    expect(multipliers[3]).toBe(multipliers[2]);
     expect(multipliers[6]).toBe(6);
     expect(delays[0]).toBe(12_000);
-    expect(delays[4]).toBe(1_500);
+    expect(delays[2]).toBe(1_500);
     expect(delays[6]).toBe(1_500);
   });
 

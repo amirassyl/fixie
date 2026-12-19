@@ -9,7 +9,7 @@ export const DEFAULT_DELAY_SECONDS = 12;
 
 /** Escalation may shorten the countdown, but never below this. */
 export const MIN_ESCALATED_DELAY_MS = 1_500;
-export const MAX_ESCALATION_LEVEL = 5;
+export const MAX_ESCALATION_LEVEL = 3;
 export const SPEED_MULTIPLIER_MIN = 1;
 export const SPEED_MULTIPLIER_MAX = 6;
 export const DEFAULT_MAX_SPEED_MULTIPLIER = 6;

@@ -22,15 +22,13 @@ import type {
  * Escalation: every interception within a period (day or browser session) raises
  * the level for the next one, up to MAX_ESCALATION_LEVEL.
  *
- *   level 1 → casual walk at 1×
- *   level 2 → notices sooner, a bit faster
- *   level 3 → runs
- *   level 4 → quicker still, says something
- *   level 5+ → max speed (capped by the user's max multiplier)
+ *   level 1 → casual pace at 1×
+ *   level 2 → notices much sooner and runs
+ *   level 3+ → max speed (capped by the user's max multiplier)
  */
 
-/** Progress toward the max speed per level. With a 6× max: 1×, 1.8×, 3×, 4.5×, 6×. */
-const STEADY = [0, 0.16, 0.4, 0.7, 1] as const;
+/** Progress toward the max speed per level. With a 6× max: 1×, 3×, 6×. */
+const STEADY = [0, 0.4, 1] as const;
 const CURVE_EXPONENT: Record<EscalationCurve, number> = {
   gentle: 1.6, // slow start, late ramp
   linear: 1,
@@ -38,7 +36,7 @@ const CURVE_EXPONENT: Record<EscalationCurve, number> = {
 };
 
 /** How much sooner the character notices you at each level (fraction of the base delay). */
-const DELAY_FACTOR = [1, 0.67, 0.42, 0.25, 0.125] as const;
+const DELAY_FACTOR = [1, 0.42, 0.125] as const;
 
 export function periodKey(frequency: ResetFrequency, now: number, sessionId: string): string {
   return frequency === 'daily' ? `day:${dayKey(now)}` : `session:${sessionId}`;
@@ -82,22 +80,19 @@ export function effectiveDelayMs(
 }
 
 export function moodForLevel(level: number): Mood {
-  if (level >= 5) return 'frustrated';
-  if (level >= 3) return 'determined';
-  if (level === 2) return 'curious';
+  if (level >= 3) return 'frustrated';
+  if (level === 2) return 'determined';
   return 'casual';
 }
 
 export function gaitFor(level: number, speedMultiplier: number, baseSpeed: number): Gait {
-  return level >= 3 || speedMultiplier * baseSpeed >= 1.5 ? 'run' : 'walk';
+  return level >= 2 || speedMultiplier * baseSpeed >= 1.5 ? 'run' : 'walk';
 }
 
 export function messageForLevel(level: number, name: string): string | null {
   // Counts visits across all sites, so it never claims "this site again".
-  if (level === 2) return `Back so soon? ${name} is walking faster.`;
-  if (level === 3) return `Third distraction. ${name} is running now.`;
-  if (level === 4) return `Fourth one! ${name} is sprinting…`;
-  if (level >= 5) return `Max speed! ${name} believes in you.`;
+  if (level === 2) return `Back so soon? ${name} is speeding up.`;
+  if (level >= 3) return `Max speed! ${name} believes in you.`;
   return null;
 }
 
