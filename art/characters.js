@@ -2,7 +2,8 @@
  *   t seconds · phase stride · speed 0..1 · act 0..1 through its closing move, or null */
 const NS = 'http://www.w3.org/2000/svg';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const ease = (v) => v * v * (3 - 2 * v);
+/** Ease-in-out with no jolt at either end. */
+const ease = (v) => v * v * v * (v * (v * 6 - 15) + 10);
 /** Eased 0→1 while v goes from a to b. */
 const part = (v, a, b) => ease(clamp((v - a) / (b - a)));
 const el = (tag, attrs = {}, parent) => {
@@ -43,7 +44,7 @@ function makeFrog(meta, height = 122) {
   return {
     node: d.svg,
     at: 0.62, // when in the closing move the X reacts
-    actSeconds: 1.15,
+    actSeconds: 1.4,
     draw({ t, speed, act }) {
       const hover = Math.sin(t * 3.1);
       d.root.setAttribute(
@@ -63,9 +64,9 @@ function makeFrog(meta, height = 122) {
       d.turn('legMid', trail * 1.1 + 6 * Math.sin(t * 3.1 - 1.3));
       d.turn('legFront', trail * 0.55 + 4 * Math.sin(t * 3.1 - 1.7));
       const a = act ?? 0;
-      const raise = part(a, 0.05, 0.42);
-      const flick = part(a, 0.46, 0.6);
-      const back = part(a, 0.78, 1);
+      const raise = part(a, 0, 0.44);
+      const flick = part(a, 0.42, 0.62);
+      const back = part(a, 0.7, 1);
       d.turn('armWand', 3 * Math.sin(t * 3.1 - 0.5) - 34 * raise + 58 * flick - 24 * back);
       const burst = act === null ? 0 : clamp((a - 0.56) / 0.42);
       sparks.forEach((s, i) => {
@@ -87,7 +88,7 @@ function makeFish(meta, height = 104) {
   return {
     node: d.svg,
     at: 0.56,
-    actSeconds: 0.95,
+    actSeconds: 1.2,
     draw({ t, phase, speed, act }) {
       const moving = clamp(speed * 6);
       const swing = (24 + 10 * speed) * moving;
@@ -99,13 +100,13 @@ function makeFish(meta, height = 104) {
       let lean = -3 * speed + Math.sin(t * 2.2) * 0.8;
       let hop = 0;
       if (act !== null) {
-        const wind = part(act, 0.05, 0.4);
-        const kick = part(act, 0.43, 0.56);
-        const down = part(act, 0.72, 1);
+        const wind = part(act, 0, 0.42);
+        const kick = part(act, 0.4, 0.6);
+        const down = part(act, 0.64, 1);
         b = -14 - 34 * wind + (34 + 14 + 78) * kick - (78 + 14) * down;
         a = 9 - 9 * wind + 9 * down;
         lean = -7 * wind + 20 * kick - 13 * down;
-        hop = 14 * Math.sin(Math.PI * clamp((act - 0.4) / 0.35));
+        hop = 14 * Math.sin(Math.PI * clamp((act - 0.36) / 0.44)) ** 2;
       }
       const liftA = Math.max(0, c) * 26 * moving;
       const liftB = Math.max(0, -c) * 26 * moving;
@@ -121,21 +122,21 @@ function makeFish(meta, height = 104) {
   };
 }
 
-/** The pointer from amirassyl.dev: 12 px at rest, 46 px when it covers something. */
-function makeDot(rest = 12, grown = 46) {
+/** The pointer from amirassyl.dev, scaled up to read from across a room. */
+function makeDot(rest = 24, grown = 76) {
   const node = document.createElement('div');
   node.className = 'dot';
   return {
     node,
     blend: true,
     at: 0.3,
-    actSeconds: 0.95,
+    actSeconds: 1.5,
     draw({ t, speed, act }) {
       const a = act ?? 0;
-      const swell = act === null ? 0 : part(a, 0, 0.28) - part(a, 0.62, 0.95);
-      const gulp = act === null ? 0 : Math.sin(Math.PI * clamp((a - 0.34) / 0.24)) * 0.18;
+      const swell = act === null ? 0 : part(a, 0, 0.42) - part(a, 0.6, 1);
+      const gulp = act === null ? 0 : Math.sin(Math.PI * clamp((a - 0.4) / 0.3)) ** 2 * 0.12;
       const size = rest + (grown - rest) * swell + Math.sin(t * 2.4) * 0.6;
-      const stretch = 1 + speed * 0.9;
+      const stretch = 1 + speed * 0.7;
       node.style.width = node.style.height = `${size}px`;
       node.style.transform = `translate(-50%, -50%) scale(${stretch * (1 - gulp)}, ${(1 / Math.sqrt(stretch)) * (1 - gulp)})`;
     },

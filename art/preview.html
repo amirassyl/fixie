@@ -47,7 +47,7 @@ const CAST = [
   ['Fairy frog', 'flies, then waves the wand', makeFrog(META['fairy-frog']), 'frog'],
   ['Walking fish', 'walks, then kicks the X', makeFish(META['walking-fish']), 'fish'],
 ];
-const VISITS = [{ cross: 8, s: 0.12 }, { cross: 3, s: 0.45 }, { cross: 1.4, s: 1 }];
+const VISITS = [{ cross: 8, s: 0.15 }, { cross: 3.2, s: 0.45 }, { cross: 1.7, s: 1 }];
 let visit = 0;
 const lanes = CAST.map(([name, what, rig, id]) => {
   const section = document.createElement('section');
@@ -69,18 +69,20 @@ function step(l, t, dt) {
   l.time += dt;
   let act = null;
   if (l.mode === 'walk') {
-    if (l.time > 0.6) l.speed += (v.s - l.speed) * Math.min(1, dt * 8);
-    const px = ((stop - start) / v.cross) * (l.speed / v.s);
+    // Ease in, cruise, ease out: the ramps take 35% of the trip each.
+    const u = clamp((l.time - 0.35) / v.cross), ramp = 0.35;
+    const flow = ease(clamp(u / ramp)) * ease(clamp((1 - u) / ramp));
+    l.speed = v.s * flow;
+    const px = ((stop - start) / (v.cross * (1 - ramp))) * flow;
     l.pos += px * dt;
     l.phase += (px * dt / (l.id === 'fish' ? 62 : 80)) * Math.PI;
-    if (start + l.pos >= stop) { l.pos = stop - start; l.mode = 'act'; l.time = 0; }
+    if (u >= 1) { l.pos = stop - start; l.mode = 'act'; l.time = 0; }
   } else if (l.mode === 'act') {
-    l.speed += -l.speed * Math.min(1, dt * 14);
-    const wait = 0.2;
-    act = Math.max(0, (l.time - wait) / r.actSeconds);
+    l.speed = 0;
+    act = l.time / r.actSeconds;
     if (act >= 1) { l.mode = 'done'; l.time = 0; act = null; }
-  } else if (l.time > 1.3) { l.mode = 'walk'; l.time = 0; l.pos = 0; l.speed = 0; }
-  const hit = l.mode === 'done' ? 1 : act === null ? 0 : clamp((act - r.at) / 0.36);
+  } else if (l.time > 1.5) { l.mode = 'walk'; l.time = 0; l.pos = 0; l.speed = 0; }
+  const hit = l.mode === 'done' ? 1 : act === null ? 0 : clamp((act - r.at) / 0.46);
   const k = ease(hit);
   if (l.id === 'fish') {
     l.x.style.transform = `translate(${k * 90}px, ${-k * 150}px) rotate(${k * 300}deg)`;
@@ -94,7 +96,9 @@ function step(l, t, dt) {
   r.draw({ t, phase: l.phase, speed: l.speed, act });
   const y = l.id === 'dot' ? 70 : l.id === 'frog' ? 30 : 58;
   l.actor.style.transform = `translate(${start + l.pos}px, ${y}px)`;
-  l.actor.style.opacity = l.mode === 'done' ? 1 - clamp((l.time - 0.7) / 0.3) : clamp(l.mode === 'walk' ? l.time / 0.25 : 1);
+  const show = l.mode === 'done' ? 1 - ease(clamp((l.time - 0.6) / 0.6)) : l.mode === 'walk' ? ease(clamp(l.time / 0.5)) : 1;
+  l.actor.style.opacity = l.id === 'dot' ? 1 : show;
+  l.actor.style.scale = l.id === 'dot' ? show : 1;
 }
 /** For screenshots: jump every lane to one moment. */
 window.advance = (seconds) => { for (let i = 0; i < seconds * 60; i++) { clock += 1 / 60; lanes.forEach((l) => step(l, clock, 1 / 60)); } };
