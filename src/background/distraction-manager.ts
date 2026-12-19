@@ -26,6 +26,7 @@ import type {
   TabSync,
 } from '../shared/types';
 import {
+  blurFor,
   buildPlan,
   currentCount,
   effectiveDelayMs,
@@ -202,7 +203,13 @@ export class DistractionManager {
         };
       }
       case 'counting':
-        return { mode: 'counting', dueAt: dueAt(rec) ?? ctx.now };
+        return {
+          mode: 'counting',
+          dueAt: dueAt(rec) ?? ctx.now,
+          // "Not now" means a clear page until Fixie is back.
+          ...((rec.snoozedUntil ?? 0) <= ctx.now &&
+            blurFor(rec.level, ctx.settings.behavior) === 'full' && { blurred: true as const }),
+        };
       default:
         return { mode: 'waiting' };
     }

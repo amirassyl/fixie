@@ -7,6 +7,7 @@ import { dayKey } from '../shared/stats';
 import type {
   ApproachPlan,
   BehaviorSettings,
+  BlurMode,
   EscalationCurve,
   EscalationState,
   Gait,
@@ -86,6 +87,15 @@ export function gaitFor(level: number, speedMultiplier: number, baseSpeed: numbe
   return level >= 2 || speedMultiplier * baseSpeed >= 1.5 ? 'run' : 'walk';
 }
 
+/** From the third visit on, the page is blurred before the character even appears. */
+export function blurFor(
+  level: number,
+  behavior: Pick<BehaviorSettings, 'blurPage' | 'escalationEnabled'>,
+): BlurMode {
+  if (!behavior.blurPage) return 'off';
+  return behavior.escalationEnabled && level >= MAX_ESCALATION_LEVEL ? 'full' : 'grow';
+}
+
 export function messageForLevel(level: number, name: string): string | null {
   // Counts visits across all sites, so it never claims "this site again".
   if (level === 2) return `Back so soon? ${name} is speeding up.`;
@@ -110,6 +120,7 @@ export function buildPlan(
   const levelMessage = behavior.escalationEnabled ? messageForLevel(level, character.name) : null;
   return {
     level,
+    blur: blurFor(level, behavior),
     speedMultiplier,
     gait: gaitFor(escalated, speedMultiplier, behavior.speed),
     mood: behavior.escalationEnabled ? moodForLevel(level) : 'casual',

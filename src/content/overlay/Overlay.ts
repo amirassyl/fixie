@@ -21,6 +21,8 @@ export interface OverlayCallbacks {
   /** "Not now" / "Keep this tab" / Esc. */
   onSnooze(): void;
   onRequestClose(trigger: 'auto' | 'manual'): Promise<CloseResult>;
+  /** How far along the character is, 0..1; 0 again once the tab is staying. */
+  onCloser(amount: number): void;
   /** The overlay finished leaving and removed itself. */
   onGone(): void;
 }
@@ -96,6 +98,8 @@ export class Overlay {
   private clickTimer: ReturnType<typeof setTimeout> | undefined;
   private sleepTimer: ReturnType<typeof setTimeout> | undefined;
   private charPos: Vec = { x: 0, y: 0 };
+  private startX: number | null = null;
+  private closeness = 0;
   private readonly win: Window;
 
   constructor(
@@ -188,6 +192,7 @@ export class Overlay {
         onFrame: (frame) => {
           this.charPos = frame.pos;
           this.moveExit(frame);
+          this.getCloser(frame.pos.x);
         },
       },
     );
@@ -195,6 +200,19 @@ export class Overlay {
 
   private applyAccent(): void {
     this.layer.style.setProperty('--tb-accent', DESIGN_INFO[this.character.design].accent);
+  }
+
+  private getCloser(x: number): void {
+    if (this.phase === 'leaving' || this.phase === 'notice') return;
+    this.startX ??= x;
+    const exit = this.win.innerWidth - STAGE.EXIT_RIGHT - STAGE.EXIT_SIZE / 2;
+    const end = exit + DESIGN_INFO[this.character.design].park.x;
+    // Never goes back down: pulling the character away doesn't earn the page back.
+    this.closeness = Math.max(
+      this.closeness,
+      Math.min(1, (x - this.startX) / Math.max(1, end - this.startX)),
+    );
+    this.callbacks.onCloser(this.closeness);
   }
 
   /** Keeps the X in step with the character: pressed, kicked away, or gone in a puff of stars. */
@@ -431,6 +449,7 @@ export class Overlay {
       return;
     }
     this.phase = 'notice';
+    this.callbacks.onCloser(0);
     const ok = h(this.doc, 'button', {
       class: 'tb-btn',
       text: 'Got it',
@@ -468,6 +487,7 @@ export class Overlay {
   dismiss(): void {
     if (this.phase === 'leaving') return;
     this.phase = 'leaving';
+    this.callbacks.onCloser(0);
     this.stopTimers();
     this.hideBubble();
     this.chip.classList.remove('tb-on');
@@ -478,6 +498,11 @@ export class Overlay {
   private gone(): void {
     this.destroy();
     this.callbacks.onGone();
+  }
+
+  /** The tab isn't being closed after all. */
+  get staying(): boolean {
+    return this.phase === 'leaving' || this.phase === 'notice';
   }
 
   get leaving(): boolean {

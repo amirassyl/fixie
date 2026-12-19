@@ -10,6 +10,7 @@ Built at JAPAN BY CHOICE: Global Builders Hackathon (Beppu, December 19–20, 20
 - [x] Pauses chatbot prompts that hand over your thinking and suggests a better one (ChatGPT,
       Claude, Gemini; in English and Japanese)
 - [x] Speeds up clearly each time you come back (up to 6×)
+- [x] Blurs the page as Fixie gets closer, and from the start on the third visit
 - [x] Focus sessions that run until you stop them
 - [x] Recall: a review page asks about earlier work after Fixie closes a tab
 - [x] Three characters: a dot, a fairy frog and a walking fish

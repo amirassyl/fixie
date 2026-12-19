@@ -9,14 +9,17 @@
 import type { ContentMessage, ResponseMap, WorkerToContentMessage } from '../shared/messages';
 import type { ApproachPlan, CloseResult, TabSync } from '../shared/types';
 import { Overlay } from './overlay/Overlay';
+import { PageBlur } from './page-blur';
 import { UnsavedInputTracker } from './unsaved-input';
 
 const TAKEOVER_EVENT = 'tablin:takeover';
 
 class TablinContent {
   private overlay: Overlay | null = null;
+  private blurMode: ApproachPlan['blur'] = 'off';
   private timer: ReturnType<typeof setTimeout> | undefined;
   private readonly unsaved = new UnsavedInputTracker(document);
+  private readonly blur = new PageBlur(document);
   private dead = false;
 
   start(): void {
@@ -65,9 +68,12 @@ class TablinContent {
       case 'idle':
       case 'waiting':
         this.overlay?.dismiss();
+        this.blur.clear();
         break;
       case 'counting': {
         this.overlay?.dismiss();
+        if (sync.blurred) this.blur.set(1);
+        else this.blur.clear();
         const delay = Math.max(0, sync.dueAt - Date.now());
         this.timer = setTimeout(() => {
           void this.send({ type: 'COUNTDOWN_ELAPSED' }).then((s) => s && this.apply(s));
@@ -83,9 +89,13 @@ class TablinContent {
   private show(plan: ApproachPlan): void {
     if (this.overlay && !this.overlay.leaving) {
       this.overlay.update(plan);
+      this.blurMode = plan.blur;
+      if (plan.blur === 'off') this.blur.clear();
       return;
     }
     this.overlay?.destroy();
+    this.blurMode = plan.blur;
+    if (plan.blur !== 'off') this.blur.set(plan.blur === 'full' ? 1 : 0);
     const overlay = new Overlay(document, plan, {
       onSnooze: () => {
         void this.send({ type: 'SNOOZE_TAB' }).then((s) => {
@@ -99,6 +109,11 @@ class TablinContent {
           trigger,
           hasUnsavedInput: this.unsaved.hasUnsavedInput(),
         })) ?? { ok: false, reason: 'not-tracked' },
+      onCloser: (amount) => {
+        if (this.overlay !== overlay) return;
+        if (amount === 0 && overlay.staying) this.blur.clear();
+        else if (this.blurMode !== 'off') this.blur.set(this.blurMode === 'full' ? 1 : amount);
+      },
       onGone: () => {
         if (this.overlay === overlay) this.overlay = null;
       },
@@ -113,6 +128,7 @@ class TablinContent {
     clearTimeout(this.timer);
     this.overlay?.destroy();
     this.overlay = null;
+    this.blur.destroy();
     this.unsaved.destroy();
     document.removeEventListener('visibilitychange', this.onVisibility);
     document.removeEventListener(TAKEOVER_EVENT, this.onTakeover);

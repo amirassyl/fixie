@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  blurFor,
   buildPlan,
   currentCount,
   effectiveDelayMs,
@@ -95,5 +96,12 @@ describe('escalation', () => {
     expect(plans[0]!.autoClose).toBe(false);
     expect(plans[0]!.closeTimerSeconds).toBe(0);
     expect(buildPlan(1, { ...s, closeTimerSeconds: 4 }, 'YouTube').closeTimerSeconds).toBe(4);
+  });
+
+  it('blurs as the character gets closer, and from the start on the third visit', () => {
+    const on = { blurPage: true, escalationEnabled: true };
+    expect([1, 2, 3, 4].map((l) => blurFor(l, on))).toEqual(['grow', 'grow', 'full', 'full']);
+    expect(blurFor(3, { ...on, escalationEnabled: false })).toBe('grow');
+    expect(blurFor(3, { ...on, blurPage: false })).toBe('off');
   });
 });

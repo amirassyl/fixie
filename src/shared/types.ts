@@ -69,6 +69,8 @@ export interface BehaviorSettings {
   /** Base character speed, 0.5–2. */
   speed: number;
   protectAudible: boolean;
+  /** Blur the page as the character closes in. */
+  blurPage: boolean;
   switchAway: SwitchAwayBehavior;
 }
 
@@ -309,7 +311,11 @@ export type Gait = 'walk' | 'run';
 export type Mood = 'casual' | 'determined' | 'frustrated';
 
 /** Everything the content script needs to run one appearance. */
+/** off, growing as the character gets closer, or full from the moment the page opens. */
+export type BlurMode = 'off' | 'grow' | 'full';
+
 export interface ApproachPlan {
+  blur: BlurMode;
   level: number;
   speedMultiplier: number;
   gait: Gait;
@@ -328,7 +334,7 @@ export interface ApproachPlan {
 export type TabSync =
   | { mode: 'idle' }
   | { mode: 'waiting' }
-  | { mode: 'counting'; dueAt: number }
+  | { mode: 'counting'; dueAt: number; blurred?: true }
   | { mode: 'appear'; plan: ApproachPlan };
 
 export type CloseRefusal =

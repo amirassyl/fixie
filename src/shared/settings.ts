@@ -53,6 +53,7 @@ export const DEFAULT_BEHAVIOR: BehaviorSettings = {
   reducedMotion: 'system',
   speed: 1,
   protectAudible: true,
+  blurPage: true,
   switchAway: 'pause',
 };
 
@@ -319,6 +320,7 @@ export function validateSettings(raw: unknown): Settings {
       reducedMotion: oneOf(b.reducedMotion, REDUCED_MOTION_PREFERENCES, d.behavior.reducedMotion),
       speed: num(b.speed, SPEED_SETTING_MIN, SPEED_SETTING_MAX, d.behavior.speed, 0.05),
       protectAudible: bool(b.protectAudible, d.behavior.protectAudible),
+      blurPage: bool(b.blurPage, d.behavior.blurPage),
       switchAway: oneOf(b.switchAway, SWITCH_AWAY_BEHAVIORS, d.behavior.switchAway),
     },
     coach: {

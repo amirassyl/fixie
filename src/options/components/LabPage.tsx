@@ -213,6 +213,16 @@ export function LabPage({ settings, update }: { settings: Settings; update: Sett
 
       <Section id="lab-movement" title="Look and movement">
         <div className="card">
+          <Row
+            title="Blur the page"
+            desc="Grows as the character gets closer. From the third visit, right away."
+          >
+            <Toggle
+              checked={b.blurPage}
+              label="Blur the page"
+              onChange={(blurPage) => setB({ blurPage })}
+            />
+          </Row>
           <Row title="Size">
             <Segmented
               label="Character size"
