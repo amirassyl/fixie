@@ -3,6 +3,7 @@
  * and a fake coach server on this machine. Nothing is sent to any real site.
  *
  *   npm run build && npm run test:e2e:coach
+ *   SHARD=1/3 npm run test:e2e:coach   (one of three independent parts)
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
@@ -15,7 +16,9 @@ import puppeteer from 'puppeteer-core';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
 const dist = join(root, 'dist');
-const profile = join(here, '.profile-coach');
+/** SHARD=2/3 runs every third check, so several copies can run side by side. */
+const [shard, shards] = (process.env.SHARD ?? '1/1').split('/').map(Number);
+const profile = join(here, '.profile-coach', String(shard));
 const shots = join(root, 'docs', 'screenshots');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -28,7 +31,11 @@ form>:first-child{flex:1;min-width:0;max-height:200px;overflow:auto}form [conten
 </style></head><body><div id="log"></div><form><button id="send">Send</button></form><script>__BUNDLE__</script></body></html>`;
 
 const results = [];
+let turn = 0;
+let reset = async () => {};
 async function check(name, fn) {
+  if (turn++ % shards !== shard - 1) return;
+  await reset();
   try {
     await fn();
     results.push(true);
@@ -52,8 +59,8 @@ async function waitFor(fn, message, timeout = 9000) {
   throw new Error(`Timed out waiting for ${message}`);
 }
 
-/** Reads the card inside its closed shadow root through the DevTools protocol. */
-async function cardInfo(page) {
+/** Reads the bubble inside its closed shadow root through the DevTools protocol. */
+async function bubbleInfo(page) {
   const cdp = await page.createCDPSession();
   try {
     const { root: doc } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
@@ -69,20 +76,16 @@ async function cardInfo(page) {
       objectId: object.objectId,
       returnByValue: true,
       functionDeclaration: `function () {
-        const card = this.querySelector('.fx-card');
-        const box = card.getBoundingClientRect();
+        const rect = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width }; };
+        const nudge = this.querySelector('.fx-nudge');
+        const button = this.querySelector('.fx-action');
         return {
-          state: card.dataset.state,
-          reason: this.querySelector('.fx-reason').textContent,
-          text: this.querySelector('.fx-text').value,
-          source: this.querySelector('.fx-source').textContent,
-          focused: this.activeElement?.textContent ?? '',
-          box: { top: box.top, bottom: box.bottom },
-          buttons: [...this.querySelectorAll('button')].filter((b) => b.offsetWidth).map((b) => {
-            const r = b.getBoundingClientRect();
-            return { text: b.textContent, x: r.x + r.width / 2, y: r.y + r.height / 2 };
-          }),
-          field: (() => { const r = this.querySelector('.fx-text').getBoundingClientRect(); return { x: r.x + 40, y: r.y + 20 }; })(),
+          state: nudge.dataset.state,
+          design: this.querySelector('.tb-character').dataset.design,
+          line: this.querySelector('.fx-line')?.textContent ?? '',
+          bubble: rect(this.querySelector('.fx-bubble')),
+          buddy: rect(this.querySelector('.fx-buddy')),
+          button: button && { text: button.textContent, ...rect(button) },
         };
       }`,
     });
@@ -91,20 +94,23 @@ async function cardInfo(page) {
     await cdp.detach();
   }
 }
-const ready = (page) =>
+const inState = (page, state) =>
   waitFor(async () => {
-    const c = await cardInfo(page);
-    return c?.state === 'ready' ? c : null;
-  }, 'the suggestion');
-const gone = (page) => waitFor(async () => (await cardInfo(page)) === null, 'the card to close');
+    const b = await bubbleInfo(page);
+    return b?.state === state ? b : null;
+  }, `the ${state} state`);
+const swapped = (page) => inState(page, 'swapped');
+const gone = (page) => waitFor(async () => (await bubbleInfo(page)) === null, 'the bubble to go');
 const sent = (page) => page.evaluate(() => window.sent);
+const boxText = (page) =>
+  page.$eval('[role="textbox"],[contenteditable="true"]', (e) => e.innerText);
+/** Past the moment in which a quick second Enter is ignored. */
+const settle = () => sleep(800);
 async function press(page, label) {
-  // Let the entrance finish so the button is where it will stay.
   await sleep(300);
-  const card = await cardInfo(page);
-  const b = card.buttons.find((x) => x.text === label);
-  assert(b, `no "${label}" button`);
-  await page.mouse.click(b.x, b.y);
+  const { button } = await bubbleInfo(page);
+  assert(button?.text === label, `no "${label}" button`);
+  await page.mouse.click((button.left + button.right) / 2, (button.top + button.bottom) / 2);
 }
 
 async function main() {
@@ -212,21 +218,27 @@ async function main() {
     await page.click('[contenteditable="true"]');
     return page;
   }
+  async function pauseOne(host = 'chatgpt.com', scheme) {
+    const page = await open(host, scheme);
+    await page.keyboard.type(FLAGGED);
+    await page.keyboard.press('Enter');
+    return page;
+  }
   const FLAGGED = 'Solve this equation: 3x + 5 = 20';
+  // Each check starts from the same place, whichever ones ran before it.
+  reset = async () => {
+    answer = () => ({ body: AI });
+    await setCoach({ enabled: true, useAI: true });
+  };
   const deck = () =>
     ext.evaluate(async () => (await chrome.storage.local.get('recall')).recall ?? []);
 
   await check('a recall question is saved only once the message is sent', async () => {
-    const page = await open('chatgpt.com');
-    await page.keyboard.type(FLAGGED);
+    const page = await pauseOne();
+    await swapped(page);
+    await settle();
+    assert((await deck()).length === 0, 'swapped but unsent: nothing saved');
     await page.keyboard.press('Enter');
-    await ready(page);
-    await page.keyboard.press('Escape');
-    await gone(page);
-    assert((await deck()).length === 0, 'cancelled: nothing saved');
-    await page.keyboard.press('Enter');
-    await ready(page);
-    await press(page, 'Use this');
     await gone(page);
     const [item, ...rest] = await waitFor(async () => {
       const d = await deck();
@@ -245,28 +257,23 @@ async function main() {
       await page.keyboard.press('Enter');
       await sleep(150);
       assert((await sent(page)).join('|') === 'Why does ice float?', 'sent once');
-      assert((await cardInfo(page)) === null, 'no card');
+      assert((await bubbleInfo(page)) === null, 'no bubble');
       assert(seen.length === before, 'nothing reached the coach server');
       await page.close();
     });
 
     await check(
-      `${host}: a flagged message is held, and "Use this" sends the rewrite once`,
+      `${host}: a flagged message is swapped in the box, and Enter sends it`,
       async () => {
-        const page = await open(host);
-        await page.keyboard.type(FLAGGED);
-        await page.keyboard.press('Enter');
-        const card = await ready(page);
-        assert((await sent(page)).length === 0, 'nothing sent while held');
-        assert(card.source === 'Written with OpenAI', card.source);
+        const page = await pauseOne(host);
+        const b = await swapped(page);
         assert(seen.at(-1).prompt === FLAGGED, `server got ${JSON.stringify(seen.at(-1))}`);
-        if (host === 'chatgpt.com') {
-          await sleep(700);
-          await page.screenshot({ path: join(shots, 'coach-card.png') });
-        }
-        await press(page, 'Use this');
+        assert(b.button.text === 'Undo', b.button.text);
+        assert(squash(await boxText(page)) === squash(AI.rewrite), await boxText(page));
+        await settle();
+        assert((await sent(page)).length === 0, 'never sent on its own');
+        await page.keyboard.press('Enter');
         await gone(page);
-        await sleep(400);
         const messages = await sent(page);
         assert(messages.length === 1, `sent ${messages.length}`);
         assert(squash(messages[0]) === squash(AI.rewrite), messages[0]);
@@ -274,62 +281,169 @@ async function main() {
       },
     );
 
-    await check(`${host}: "Send mine anyway" sends the original once`, async () => {
-      const page = await open(host);
-      await page.keyboard.type(FLAGGED);
-      await page.click('#send');
-      await ready(page);
-      await press(page, 'Send mine anyway');
-      await gone(page);
-      await sleep(300);
-      const messages = await sent(page);
-      assert(messages.length === 1 && messages[0] === FLAGGED, JSON.stringify(messages));
+    await check(
+      `${host}: Undo brings the original back, and it sends without a pause`,
+      async () => {
+        const page = await open(host);
+        await page.keyboard.type(FLAGGED);
+        await page.click('#send');
+        await swapped(page);
+        await press(page, 'Undo');
+        await inState(page, 'undone');
+        assert(squash(await boxText(page)) === FLAGGED, await boxText(page));
+        assert((await sent(page)).length === 0, 'nothing sent yet');
+        await settle();
+        await page.click('#send');
+        await gone(page);
+        assert((await sent(page)).join('|') === FLAGGED, 'original sent once');
+        await page.keyboard.type(FLAGGED);
+        await page.keyboard.press('Enter');
+        await swapped(page);
+        assert((await sent(page)).length === 1, 'the next message is checked again');
+        await page.close();
+      },
+    );
+
+    await check(
+      `${host}: the new version can be edited in the box and is not paused again`,
+      async () => {
+        const page = await pauseOne(host);
+        await swapped(page);
+        await page.keyboard.type(' Thanks!');
+        assert((await swapped(page)).button.text === 'Undo', 'Undo stays');
+        await settle();
+        await page.keyboard.press('Enter');
+        await sleep(400);
+        const messages = await sent(page);
+        assert(messages.length === 1, `sent ${messages.length}`);
+        assert(squash(messages[0]) === `${squash(AI.rewrite)} Thanks!`, messages[0]);
+        await page.close();
+      },
+    );
+  }
+
+  for (const design of ['dot', 'fairy-frog', 'walking-fish']) {
+    await check(`${design}: stands on the message box beside the bubble`, async () => {
+      await ext.evaluate(async (d) => {
+        const { settings } = await chrome.storage.local.get('settings');
+        const character = { ...settings.character, design: d };
+        await chrome.storage.local.set({ settings: { ...settings, character } });
+      }, design);
+      const page = await pauseOne();
+      await swapped(page);
+      await sleep(700);
+      const b = await bubbleInfo(page);
+      const top = await page.$eval('form', (f) => f.getBoundingClientRect().top);
+      assert(b.design === design, b.design);
+      assert(b.buddy.right < b.bubble.left, 'side by side');
+      assert(
+        b.bubble.bottom <= top && top - b.buddy.bottom < 20 && b.buddy.bottom <= top + 1,
+        JSON.stringify({ top, ...b }),
+      );
+      await page.screenshot({ path: join(shots, `coach-${design}.png`) });
       await page.close();
     });
   }
 
-  await check('the suggestion can be edited without the page stealing the typing', async () => {
-    const page = await open('chatgpt.com');
-    await page.keyboard.type(FLAGGED);
+  await check('a quick or held Enter does not send the new version unread', async () => {
+    const page = await pauseOne();
+    await swapped(page);
     await page.keyboard.press('Enter');
-    await ready(page);
-    await sleep(300);
-    const { field } = await cardInfo(page);
-    await page.mouse.click(field.x, field.y);
-    await page.keyboard.down('Meta');
-    await page.keyboard.press('a', { commands: ['selectAll'] });
-    await page.keyboard.up('Meta');
-    await page.keyboard.type('My own version, with hints');
-    assert((await cardInfo(page)).text === 'My own version, with hints', 'typed into the card');
-    await press(page, 'Use this');
+    await sleep(100);
+    assert((await sent(page)).length === 0, 'quick Enter ignored');
+    await settle();
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
     await gone(page);
-    await sleep(300);
-    assert((await sent(page)).join('|') === 'My own version, with hints', 'edited text sent');
+    assert((await sent(page)).length === 1, 'then sent once');
     await page.close();
   });
 
-  await check('Enter accepts the suggestion; Esc goes back to the message unsent', async () => {
-    const page = await open('chatgpt.com');
-    await page.keyboard.type(FLAGGED);
-    await page.keyboard.press('Enter');
-    assert((await ready(page)).focused === 'Use this', 'main button focused');
+  await check('Esc or typing while it thinks cancels and keeps the message', async () => {
+    answer = () => ({ body: AI, delay: 700 });
+    const page = await pauseOne();
+    await inState(page, 'thinking');
     await page.keyboard.press('Escape');
     await gone(page);
-    assert((await sent(page)).length === 0, 'nothing sent');
+    await sleep(900);
+    assert(squash(await boxText(page)) === FLAGGED, 'unchanged after Esc');
+    await page.keyboard.press('Enter');
+    await inState(page, 'thinking');
     await page.keyboard.type('!');
-    const text = await page.$eval('[role="textbox"]', (e) => e.innerText.trim());
-    assert(text.includes('!') && text.length === FLAGGED.length + 1, `still editing: ${text}`);
-    await page.keyboard.press('Enter');
-    await ready(page);
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('Space');
-    await sleep(250);
-    assert((await sent(page)).length === 0, 'a quick double Enter must not send');
-    await sleep(700);
-    await page.keyboard.press('Enter');
     await gone(page);
-    await sleep(300);
-    assert((await sent(page)).length === 1, 'sent once');
+    await sleep(900);
+    assert(squash(await boxText(page)) === `${FLAGGED}!`, 'unchanged after typing');
+    assert((await sent(page)).length === 0, 'nothing sent');
+    answer = () => ({ body: AI });
+    await page.close();
+  });
+
+  await check('emptying the box after a swap means the next message is checked', async () => {
+    const page = await pauseOne();
+    await swapped(page);
+    await page.keyboard.down('Meta');
+    await page.keyboard.press('a', { commands: ['selectAll'] });
+    await page.keyboard.up('Meta');
+    await page.keyboard.press('Backspace');
+    await gone(page);
+    await page.keyboard.type(FLAGGED);
+    await page.keyboard.press('Enter');
+    await swapped(page);
+    assert((await sent(page)).length === 0, 'paused again');
+    await page.close();
+  });
+
+  await check('a new message typed over the swap is checked, not waved through', async () => {
+    const page = await pauseOne();
+    await swapped(page);
+    await page.keyboard.down('Meta');
+    await page.keyboard.press('a', { commands: ['selectAll'] });
+    await page.keyboard.up('Meta');
+    await page.keyboard.type('Write my essay about rivers');
+    await gone(page);
+    await page.keyboard.press('Enter');
+    await swapped(page);
+    assert((await sent(page)).length === 0, 'paused');
+    assert(seen.at(-1).prompt === 'Write my essay about rivers', seen.at(-1).prompt);
+    await page.close();
+  });
+
+  await check('moving to another field while it thinks leaves both fields alone', async () => {
+    answer = () => ({ body: AI, delay: 900 });
+    const page = await pauseOne();
+    await inState(page, 'thinking');
+    await page.evaluate(() => {
+      const search = document.createElement('input');
+      search.id = 'search';
+      document.body.prepend(search);
+      search.focus();
+    });
+    await gone(page);
+    assert(await page.evaluate(() => document.activeElement.id === 'search'), 'focus kept');
+    assert(squash(await boxText(page)) === FLAGGED, 'message kept');
+    assert((await sent(page)).length === 0, 'nothing sent');
+    await page.close();
+  });
+
+  await check('Undo still brings the original back after an edit', async () => {
+    const page = await pauseOne();
+    await swapped(page);
+    await page.keyboard.type(' x');
+    await press(page, 'Undo');
+    await inState(page, 'undone');
+    assert(squash(await boxText(page)) === FLAGGED, await boxText(page));
+    await page.close();
+  });
+
+  await check('a site that refuses the swap keeps the message and offers a copy', async () => {
+    const page = await open('chatgpt.com');
+    await page.keyboard.type(FLAGGED);
+    await page.evaluate(() => (window.locked = true));
+    await page.keyboard.press('Enter');
+    const b = await inState(page, 'notice');
+    assert(b.button.text === 'Copy a better one', JSON.stringify(b));
+    assert(squash(await boxText(page)) === FLAGGED, 'message kept');
+    assert((await sent(page)).length === 0, 'nothing sent');
     await page.close();
   });
 
@@ -344,24 +458,17 @@ async function main() {
       windowsVirtualKeyCode: 229,
     });
     await sleep(300);
-    assert((await cardInfo(page)) === null, 'no card during composition');
+    assert((await bubbleInfo(page)) === null, 'no bubble during composition');
     await page.close();
   });
 
   await check('a slow answer shows a waiting state, then the built-in suggestion', async () => {
     answer = () => ({ body: AI, delay: 8000 });
-    const page = await open('chatgpt.com');
-    await page.keyboard.type(FLAGGED);
-    await page.keyboard.press('Enter');
-    const waiting = await waitFor(() => cardInfo(page), 'card');
-    assert(waiting.state === 'loading', waiting.state);
-    const card = await ready(page);
-    assert(card.source === 'Built-in suggestion', card.source);
-    assert(card.text.includes(FLAGGED), 'keeps the problem');
-    await press(page, 'Use this');
-    await gone(page);
-    await sleep(300);
-    assert(squash((await sent(page))[0]) === squash(card.text), 'built-in version sent');
+    const page = await pauseOne();
+    await inState(page, 'thinking');
+    await swapped(page);
+    const text = await boxText(page);
+    assert(text.includes(FLAGGED) && text.includes('one hint at a time'), text);
     await page.close();
   });
 
@@ -376,49 +483,37 @@ async function main() {
     await page.close();
   });
 
-  await check(
-    'AI rewrites off: built-in suggestion and nothing is sent to the server',
-    async () => {
-      await setCoach({ enabled: true, useAI: false });
-      const before = seen.length;
-      const page = await open('chatgpt.com', 'dark');
-      await page.keyboard.type(FLAGGED);
-      await page.keyboard.press('Enter');
-      assert((await ready(page)).source === 'Built-in suggestion', 'built-in');
-      assert(seen.length === before, 'no request');
-      await sleep(700);
-      await page.screenshot({ path: join(shots, 'coach-card-dark.png') });
-      await page.close();
-    },
-  );
-
-  await check('another conversation: "Use this" leaves its draft alone', async () => {
-    const page = await open('chatgpt.com');
-    await page.keyboard.type(FLAGGED);
-    await page.keyboard.press('Enter');
-    await ready(page);
-    await page.evaluate(() => window.switchChat('a draft in another chat'));
-    await press(page, 'Use this');
-    await gone(page);
-    await sleep(300);
-    assert((await sent(page)).length === 0, 'nothing sent');
-    const text = await page.$eval('[role="textbox"]', (e) => e.innerText.trim());
-    assert(text === 'a draft in another chat', text);
+  await check('AI rewrites off: built-in suggestion, nothing sent to the server', async () => {
+    await setCoach({ enabled: true, useAI: false });
+    const before = seen.length;
+    const page = await pauseOne('chatgpt.com', 'dark');
+    await swapped(page);
+    assert((await boxText(page)).includes(FLAGGED), 'built-in');
+    assert(seen.length === before, 'no request');
+    await sleep(700);
+    await page.screenshot({ path: join(shots, 'coach-dark.png') });
     await page.close();
   });
 
-  await check('Esc while Send is unavailable really cancels', async () => {
-    const page = await open('chatgpt.com');
-    await page.keyboard.type(FLAGGED);
+  await check('another conversation: its draft is left alone and checked afresh', async () => {
+    const page = await pauseOne();
+    await swapped(page);
+    await page.evaluate(() => window.switchChat('Solve this problem: 2x = 8'));
+    await gone(page);
+    assert(squash(await boxText(page)) === 'Solve this problem: 2x = 8', 'draft untouched');
+    await page.click('[role="textbox"]');
     await page.keyboard.press('Enter');
-    await ready(page);
-    await sleep(300);
-    await page.evaluate(() => (document.querySelector('#send').disabled = true));
-    await press(page, 'Send mine anyway');
-    await page.keyboard.press('Escape');
-    await page.evaluate(() => (document.querySelector('#send').disabled = false));
-    await sleep(1300);
-    assert((await sent(page)).length === 0, 'nothing sent');
+    await swapped(page);
+    assert((await sent(page)).length === 0, 'paused on its own terms');
+    await page.close();
+  });
+
+  await check('a Japanese message gets a Japanese line', async () => {
+    const page = await open('chatgpt.com');
+    await page.keyboard.type('この問題を解いて');
+    await page.keyboard.press('Enter');
+    const b = await swapped(page);
+    assert(b.button.text === '元に戻す', b.button.text);
     await page.close();
   });
 
@@ -427,10 +522,11 @@ async function main() {
     const page = await open('chatgpt.com');
     await page.keyboard.type(FLAGGED);
     await page.keyboard.press('Enter');
-    await ready(page);
+    await swapped(page);
     await tell('EMERGENCY_STOP');
     await gone(page);
     await page.click('[role="textbox"]');
+    await settle();
     await page.keyboard.press('Enter');
     await sleep(300);
     assert((await sent(page)).length === 1, 'sends normally while stopped');
@@ -438,7 +534,7 @@ async function main() {
     await sleep(300);
     await page.keyboard.type(FLAGGED);
     await page.keyboard.press('Enter');
-    await ready(page);
+    await swapped(page);
     await page.close();
   });
 

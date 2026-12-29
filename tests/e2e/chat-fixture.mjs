@@ -72,6 +72,8 @@ if (host === 'gemini.google.com') {
   const view = new EditorView(form, {
     state: fresh(),
     dispatchTransaction(tr) {
+      // A site that rejects changes it didn't make itself: put the old text back on screen.
+      if (window.locked && tr.docChanged) return view.updateState(view.state);
       view.updateState(view.state.apply(tr));
       sync();
     },

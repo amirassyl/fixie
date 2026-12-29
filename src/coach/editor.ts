@@ -54,38 +54,53 @@ function selectAll(editor: Editor): void {
   else editor.ownerDocument.getSelection()?.selectAllChildren(editor);
 }
 
+/** True when the person has moved on to another field, such as the site's search. */
+export function typingElsewhere(editor: Editor): boolean {
+  const focused = editor.ownerDocument.activeElement;
+  return (
+    focused instanceof HTMLElement &&
+    !editor.contains(focused) &&
+    (focused.isContentEditable || focused.matches('input, textarea, select'))
+  );
+}
+
 /**
  * Replaces the message through the editor's own input handling, so the site's state
  * stays in step with what is on screen. Returns whether the new text really landed.
+ * Stops without touching anything if the page moves on to something else meanwhile.
  */
 export async function replaceText(editor: Editor, text: string): Promise<boolean> {
-  const landed = () => normalize(readEditor(editor)) === normalize(text);
+  const doc = editor.ownerDocument;
+  const page = doc.location.href;
   const original = readEditor(editor);
+  const holds = (value: string) => normalize(readEditor(editor)) === normalize(value);
+  const samePlace = () => editor.isConnected && doc.location.href === page;
+  const select = async () => {
+    selectAll(editor);
+    await nextFrames();
+    return samePlace() && editor.contains(doc.activeElement);
+  };
 
   // Rich editors handle pasted line breaks properly, so try a paste first.
   if (!(editor instanceof HTMLTextAreaElement)) {
-    selectAll(editor);
-    await nextFrames();
+    if (!(await select()) || !holds(original)) return false;
     const data = new DataTransfer();
     data.setData('text/plain', text);
     editor.dispatchEvent(
       new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
     );
     await nextFrames();
-    if (landed()) return true;
+    if (!samePlace()) return false;
+    if (holds(text)) return true;
   }
 
-  selectAll(editor);
+  if (!(await select())) return false;
+  doc.execCommand('insertText', false, text);
   await nextFrames();
-  editor.ownerDocument.execCommand('insertText', false, text);
-  await nextFrames();
-  if (landed()) return true;
+  if (!samePlace()) return false;
+  if (holds(text)) return true;
 
-  if (normalize(readEditor(editor)) !== normalize(original)) {
-    selectAll(editor);
-    await nextFrames();
-    editor.ownerDocument.execCommand('insertText', false, original);
-  }
+  if (!holds(original) && (await select())) doc.execCommand('insertText', false, original);
   return false;
 }
 

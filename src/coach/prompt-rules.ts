@@ -140,7 +140,7 @@ const JA: Record<PromptKind, { reason: string; ask: string }> = {
   },
 };
 
-const isJapanese = (text: string) => /[\u3040-\u30ff]/.test(text);
+export const isJapanese = (text: string) => /[\u3040-\u30ff]/.test(text);
 
 /** Returns why a prompt should be paused, or null to let it through untouched. */
 export function checkPrompt(text: string): Flag | null {
@@ -159,6 +159,5 @@ export function templateFor(text: string, kind: PromptKind): Coaching {
   const prompt = text.trim();
   const ja = isJapanese(prompt);
   const { reason, ask } = (ja ? JA : EN)[kind];
-  const lead = ja ? '取り組んでいること：' : 'Here’s what I’m working on:';
-  return { reason, rewrite: `${lead}\n${prompt}\n\n${ask}` };
+  return { reason, rewrite: `${prompt}\n\n${ask}` };
 }

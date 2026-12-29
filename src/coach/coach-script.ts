@@ -1,6 +1,7 @@
 /**
  * Runs on ChatGPT, Claude and Gemini. Catches a message just before it is sent; if it hands
- * over the thinking, holds it and offers a better version. Everything else passes untouched.
+ * over the thinking, holds it and puts a better version in the box. Everything else passes
+ * untouched.
  *
  * Runs at document_start so these window listeners come before the page's own.
  */
@@ -9,22 +10,52 @@ import { LOCAL_KEYS } from '../shared/storage';
 import { validateSettings } from '../shared/settings';
 import type { CoachPause, CoachResult, RecallNote, Settings } from '../shared/types';
 import { chatSiteFor, type ChatSite } from './chat-sites';
-import { CoachCard } from './CoachCard';
-import { findEditor, findSend, normalize, pressSend, readEditor, replaceText } from './editor';
-import { checkPrompt, templateFor, type Flag } from './prompt-rules';
+import { CoachBubble } from './CoachBubble';
+import {
+  findEditor,
+  findSend,
+  normalize,
+  pressSend,
+  readEditor,
+  replaceText,
+  typingElsewhere,
+} from './editor';
+import { checkPrompt, isJapanese, templateFor, type Flag } from './prompt-rules';
 
 const KEY_EVENTS = ['keydown', 'keypress', 'keyup'] as const;
+/** Everything that can come just before a person changes the message. */
+const EDIT_EVENTS = ['beforeinput', 'paste', 'cut', 'drop'] as const;
+/** A second tap of Enter right after the swap must not send something nobody has read. */
+const SETTLE_MS = 700;
+const WATCH_MS = 400;
+
+const LINES = {
+  en: { tip: 'Try it this way. You’ll learn more.', undo: 'Undo' },
+  ja: { tip: 'こう聞くと、もっと身につきます。', undo: '元に戻す' },
+};
 
 class Coach {
   private settings: Settings = validateSettings(undefined);
-  private card: CoachCard | null = null;
+  private bubble: CoachBubble | null = null;
   private paused: CoachPause | null = null;
   /** True while Fixie itself is changing or sending the message. */
   private busy = false;
+  /**
+   * What the box holds once the person has been offered a better version: that version, their
+   * own after Undo, or their edits to either. It sends without another pause.
+   */
+  private cleared: string | null = null;
   /** The question to keep once this message is sent. */
   private recall: RecallNote | null = null;
-  /** Text the person already decided to send, if the Send button couldn't be pressed for them. */
-  private approved: string | null = null;
+  private settledAt = 0;
+  /** Goes up when the person edits, so a send being confirmed isn't mistaken for one. */
+  private edits = 0;
+  /** An edit has begun and its result hasn't been read yet; fast typing overlaps. */
+  private editing = false;
+  /** That edit started with the whole message selected, so what follows is a new one. */
+  private replacing = false;
+  private dimmed: Animation[] = [];
+  private watch: ReturnType<typeof setInterval> | undefined;
 
   constructor(private readonly site: ChatSite) {}
 
@@ -42,8 +73,8 @@ class Coach {
       if (!this.active) this.close();
     });
     for (const type of KEY_EVENTS) window.addEventListener(type, this.onKey, true);
+    for (const type of EDIT_EVENTS) window.addEventListener(type, this.onEdit, true);
     window.addEventListener('click', this.onClick, true);
-    window.addEventListener('input', this.onInput, true);
   }
 
   /** False once this copy is orphaned by an extension reload: then it must not block anything. */
@@ -52,17 +83,35 @@ class Coach {
     return Boolean(chrome.runtime?.id) && this.settings.enabled && this.settings.coach.enabled;
   }
 
+  private holds(text: string): boolean {
+    const editor = findEditor(document, this.site);
+    return editor !== null && normalize(readEditor(editor)) === normalize(text);
+  }
+
   private onKey = (event: KeyboardEvent): void => {
-    if (this.card && event.target === this.card.host) {
+    const inBubble = this.bubble !== null && event.target === this.bubble.host;
+    // Chat sites grab stray typing for their own message box.
+    if (inBubble) event.stopImmediatePropagation();
+    if (event.type !== 'keydown') return;
+    // Enter that confirms Japanese (or other IME) text isn't a send, nor is Esc that cancels it.
+    const composing = event.isComposing || event.keyCode === 229;
+    const editor = findEditor(document, this.site);
+    const inEditor = editor !== null && event.composedPath().includes(editor);
+
+    if (event.key === 'Escape' && !composing && this.bubble) {
+      if (!inBubble && !inEditor && this.bubble.state !== 'thinking') return;
+      event.preventDefault();
       event.stopImmediatePropagation();
-      this.card.handleKey(event);
+      this.close();
+      editor?.focus();
       return;
     }
-    if (event.type !== 'keydown' || event.key !== 'Enter' || event.shiftKey || event.altKey) return;
-    // Enter that confirms Japanese (or other IME) text isn't a send.
-    if (event.isComposing || event.keyCode === 229) return;
-    const editor = this.active ? findEditor(document, this.site) : null;
-    if (editor && event.composedPath().includes(editor)) this.consider(event, editor);
+    if (!inEditor) return;
+    if (event.key === 'Enter' && !event.shiftKey && !event.altKey && !composing) {
+      if (this.active) this.consider(event, editor);
+    } else {
+      this.onEdit(event);
+    }
   };
 
   private onClick = (event: MouseEvent): void => {
@@ -72,120 +121,196 @@ class Coach {
     if (editor) this.consider(event, editor);
   };
 
-  /** Going back to the message box to edit means the card is no longer about this text. */
-  private onInput = (event: Event): void => {
-    if (!this.card || this.busy || event.target === this.card.host) return;
+  /** Follows the person's own edits, so what they make of the new version isn't paused again. */
+  private onEdit = (event: Event): void => {
+    if (this.busy || !event.isTrusted || (!this.bubble && this.cleared === null)) return;
     const editor = findEditor(document, this.site);
-    if (editor && event.composedPath().includes(editor)) this.close();
+    if (!editor || !event.composedPath().includes(editor)) return;
+    const before = normalize(readEditor(editor));
+    if (normalize(getSelection()?.toString() ?? '') === before) this.replacing = true;
+    if (this.editing) return;
+    // Another conversation's draft: nothing we said applies to it.
+    if (this.cleared !== null && before !== this.cleared) this.forget();
+    this.editing = true;
+    setTimeout(() => {
+      const { replacing } = this;
+      this.editing = this.replacing = false;
+      if (this.busy || !editor.isConnected) return;
+      const after = normalize(readEditor(editor));
+      if (after === before) return;
+      if (after) this.edits++;
+      if (!after || replacing) return this.forget();
+      if (this.cleared !== null) this.cleared = after;
+      // Undo stays within reach while they adjust the new version.
+      if (this.bubble?.state !== 'swapped') this.close();
+    });
   };
 
   private consider(event: Event, editor: HTMLElement): void {
     // Our own clicks are synthetic; only a person's action is ever held.
     if (!event.isTrusted) return;
+    const hold = () => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    if (this.busy) return hold();
     const text = readEditor(editor);
-    if (this.approved !== null && normalize(text) === this.approved) {
-      this.approved = null;
-      return;
+    if (this.cleared !== null) {
+      if (normalize(text) === this.cleared) {
+        const held = event instanceof KeyboardEvent && event.repeat;
+        if (this.bubble && (held || Date.now() < this.settledAt)) return hold();
+        void this.confirmSent(text);
+        return;
+      }
+      this.forget();
     }
     const flag = checkPrompt(text);
-    if (!flag && !this.busy) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    if (flag && !this.card && !this.busy) void this.open(editor, text, flag);
+    if (!flag) return;
+    hold();
+    if (!this.bubble) void this.open(editor, text, flag);
   }
 
   private async open(editor: HTMLElement, text: string, flag: Flag): Promise<void> {
-    const card = new CoachCard(document, editor, this.settings, flag.reason, {
-      onUse: (rewrite) => void this.sendRewrite(card, text, rewrite),
-      onSendOriginal: () => void this.sendOriginal(card, text),
-      onDismiss: () => {
-        this.close();
-        findEditor(document, this.site)?.focus();
-      },
-    });
-    this.card = card;
+    const bubble = new CoachBubble(document, editor, this.settings);
+    this.bubble = bubble;
     this.recall = null;
+    this.dim(editor);
+    this.watch = setInterval(() => {
+      if (this.busy) return;
+      // Sent, or the page moved to another conversation.
+      if (this.holds(this.cleared ?? text)) bubble.place();
+      else this.close();
+    }, WATCH_MS);
 
     const result = (await chrome.runtime
       .sendMessage({ type: 'COACH_REWRITE', prompt: text })
       .catch(() => null)) as CoachResult | null;
-    if (this.card !== card || this.busy) return; // already dismissed or sent
+    if (this.bubble !== bubble) return; // cancelled, or edited meanwhile
 
-    if (!result?.ok || result.offloading) {
-      this.recall = (result?.ok && result.recall) || builtInNote(text);
-    }
-    if (result?.ok && !result.offloading) {
-      // The quick check was too strict: send it as written.
-      await this.sendOriginal(card, text);
-    } else if (result?.ok && result.offloading) {
-      card.showSuggestion({ reason: result.reason, rewrite: result.rewrite }, 'ai');
-    } else {
-      card.showSuggestion(templateFor(text, flag.kind), 'built-in');
-    }
-  }
-
-  private async sendRewrite(card: CoachCard, text: string, rewrite: string): Promise<void> {
-    if (this.busy) return;
     this.busy = true;
     try {
-      const editor = findEditor(document, this.site);
       // The box may now belong to another conversation: never touch a message we didn't pause.
-      if (!editor || normalize(readEditor(editor)) !== normalize(text)) {
-        this.close();
+      if (!this.holds(text) || typingElsewhere(editor)) return this.close();
+      if (result?.ok && !result.offloading) {
+        // The quick check was too strict: send it as written.
+        await this.sendAsWritten(bubble, text);
         return;
       }
-      if (await replaceText(editor, rewrite)) {
-        await this.send(card, rewrite);
-        return;
-      }
-      const copied = await navigator.clipboard.writeText(rewrite).then(
-        () => true,
-        () => false,
-      );
-      card.showNotice(
-        copied
-          ? "I couldn't change the message here, so I copied the new version. Paste it over yours."
-          : "I couldn't change the message here. Yours is still in the box, unsent.",
-      );
+      this.recall = (result?.ok && result.recall) || builtInNote(text);
+      const rewrite = result?.ok ? result.rewrite : templateFor(text, flag.kind).rewrite;
+      await this.swap(bubble, text, rewrite);
     } finally {
       this.busy = false;
     }
   }
 
-  private async sendOriginal(card: CoachCard, text: string): Promise<void> {
-    if (this.busy) return;
-    this.busy = true;
-    try {
-      const editor = findEditor(document, this.site);
-      if (!editor || normalize(readEditor(editor)) !== normalize(text)) {
-        this.close();
-        return;
-      }
-      await this.send(card, text);
-    } finally {
-      this.busy = false;
-    }
-  }
-
-  private async send(card: CoachCard, text: string): Promise<void> {
-    const outcome = await pressSend(document, this.site, text, () => this.card === card);
-    if (outcome !== 'cancelled' && this.recall) {
-      void chrome.runtime.sendMessage({ type: 'RECALL_SAVE', ...this.recall }).catch(() => null);
-      this.recall = null;
-    }
-    if (outcome !== 'failed') {
-      if (this.card === card) this.close();
-      findEditor(document, this.site)?.focus();
+  /** Puts the better version in the chat's own box, unsent. */
+  private async swap(bubble: CoachBubble, text: string, rewrite: string): Promise<void> {
+    const words = isJapanese(text) ? LINES.ja : LINES.en;
+    const editor = findEditor(document, this.site);
+    const landed = editor !== null && (await replaceText(editor, rewrite));
+    this.undim();
+    if (this.bubble !== bubble) {
+      // Cancelled halfway: give them their own words back.
+      if (landed && this.holds(rewrite)) await replaceText(editor, text);
       return;
     }
-    if (this.card !== card) return;
-    this.approved = normalize(text);
-    card.showNotice('Your message is ready. Press Enter in the message box to send it.');
+    if (!landed && !this.holds(text)) return this.close();
+    this.settledAt = Date.now() + SETTLE_MS;
+    if (landed) {
+      this.cleared = normalize(rewrite);
+      bubble.show('swapped', words.tip, {
+        label: words.undo,
+        run: () => void this.undo(bubble, text),
+      });
+    } else {
+      this.cleared = normalize(text);
+      this.offerCopy(bubble, 'I can’t change the text here.', 'Copy a better one', rewrite);
+    }
+  }
+
+  private async undo(bubble: CoachBubble, text: string): Promise<void> {
+    if (this.busy || this.bubble !== bubble) return;
+    const editor = findEditor(document, this.site);
+    if (!editor || this.cleared === null || !this.holds(this.cleared)) return this.close();
+    this.busy = true;
+    try {
+      const landed = await replaceText(editor, text);
+      if (landed) this.cleared = normalize(text);
+      if (this.bubble !== bubble) return;
+      if (landed) {
+        bubble.showUndone();
+      } else {
+        this.offerCopy(bubble, 'I can’t change it back here.', 'Copy yours', text);
+      }
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private offerCopy(bubble: CoachBubble, line: string, label: string, text: string): void {
+    const run = () =>
+      void navigator.clipboard.writeText(text).then(
+        () => bubble.show('notice', 'Copied. Paste it into the box.'),
+        () => bubble.show('notice', 'I couldn’t copy it either. Your message is unsent.'),
+      );
+    bubble.show('notice', line, { label, run });
+  }
+
+  private async sendAsWritten(bubble: CoachBubble, text: string): Promise<void> {
+    const outcome = await pressSend(document, this.site, text, () => this.bubble === bubble);
+    if (this.bubble !== bubble) return;
+    if (outcome !== 'failed') {
+      this.close();
+      const editor = findEditor(document, this.site);
+      if (editor && !typingElsewhere(editor)) editor.focus();
+      return;
+    }
+    this.undim();
+    this.cleared = normalize(text);
+    bubble.show('notice', 'Your message is ready. Press Enter to send it.');
+  }
+
+  /** The site sends the message itself; this only notices that it left the box. */
+  private async confirmSent(text: string): Promise<void> {
+    const { recall, edits } = this;
+    for (let i = 0; i < 100; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      if (this.edits !== edits) return;
+      if (!this.holds('')) continue;
+      if (recall && this.recall === recall) {
+        this.recall = null;
+        void chrome.runtime.sendMessage({ type: 'RECALL_SAVE', ...recall }).catch(() => null);
+      }
+      if (this.cleared === normalize(text)) this.forget();
+      return;
+    }
+  }
+
+  /** Fades the paused message without touching the page's own styles or markup. */
+  private dim(editor: HTMLElement): void {
+    const fade = (el: HTMLElement | null, opacity: number) =>
+      el?.animate([{ opacity }], { duration: 160, fill: 'forwards' });
+    this.dimmed = [fade(editor, 0.4), fade(findSend(document, this.site), 0.3)].filter(
+      (animation) => animation !== undefined,
+    );
+  }
+
+  private undim(): void {
+    for (const animation of this.dimmed) animation.cancel();
+    this.dimmed = [];
+  }
+
+  private forget(): void {
+    this.cleared = null;
+    this.close();
   }
 
   private close(): void {
-    this.card?.destroy();
-    this.card = null;
+    clearInterval(this.watch);
+    this.undim();
+    this.bubble?.destroy();
+    this.bubble = null;
   }
 }
 

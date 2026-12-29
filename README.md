@@ -46,7 +46,8 @@ Run all checks with `npm run check`, and the real-Chrome tests with `npm run tes
    sent normally and goes nowhere else.
 2. A paused prompt goes to a small server ([server/](server/)), which asks the OpenAI API for a
    better version. Fixie's server doesn't store it.
-3. You choose: use it, edit it, or send your own anyway.
+3. The better version replaces yours in the chat box, unsent. Press Enter to send it, type to edit
+   it, or press Undo to get your own back and send that.
 
 If the server is slow, unreachable or turned off in Settings, Fixie uses a built-in suggestion. The
 server address is `COACH_ENDPOINT` in `src/shared/constants.ts`; while it is empty, only built-in
