@@ -10,7 +10,7 @@ import {
   createEditor,
   KEY_ENTER_COMMAND,
 } from 'lexical';
-import { baseKeymap } from 'prosemirror-commands';
+import { baseKeymap, toggleMark } from 'prosemirror-commands';
 import { keymap } from 'prosemirror-keymap';
 import { schema } from 'prosemirror-schema-basic';
 import { EditorState } from 'prosemirror-state';
@@ -67,7 +67,16 @@ if (host === 'gemini.google.com') {
   const fresh = () =>
     EditorState.create({
       schema,
-      plugins: [keymap({ Enter: () => (send(), true) }), keymap(baseKeymap)],
+      plugins: [
+        keymap({
+          Enter: () => (send(), true),
+          'Shift-Enter': (state, dispatch) => {
+            dispatch(state.tr.replaceSelectionWith(schema.nodes.hard_break.create()));
+            return true;
+          },
+        }),
+        keymap(baseKeymap),
+      ],
     });
   const view = new EditorView(form, {
     state: fresh(),
@@ -79,11 +88,12 @@ if (host === 'gemini.google.com') {
     },
   });
   form.prepend(view.dom);
-  read = () => view.state.doc.textBetween(0, view.state.doc.content.size, '\n');
+  read = () => view.state.doc.textBetween(0, view.state.doc.content.size, '\n', '\n');
   clear = () => {
     view.updateState(fresh());
     sync();
   };
+  window.toggleBold = () => toggleMark(schema.marks.strong)(view.state, view.dispatch);
   window.switchChat = (draft) => {
     view.updateState(fresh());
     view.dispatch(view.state.tr.insertText(draft));

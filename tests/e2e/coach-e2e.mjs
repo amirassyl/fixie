@@ -435,6 +435,30 @@ async function main() {
     await page.close();
   });
 
+  for (const host of ['chatgpt.com', 'claude.ai']) {
+    await check(`${host}: Undo keeps single line breaks and bold words`, async () => {
+      const page = await open(host);
+      await page.keyboard.type(FLAGGED);
+      await page.keyboard.down('Shift');
+      await page.keyboard.press('Enter');
+      await page.keyboard.up('Shift');
+      await page.keyboard.type('It is due ');
+      await page.evaluate(() => window.toggleBold());
+      await page.keyboard.type('today');
+      await page.evaluate(() => window.toggleBold());
+      const html = () => page.$eval('[contenteditable="true"]', (e) => e.innerHTML);
+      const before = await html();
+      assert(before.includes('<br>') && before.includes('<strong>today'), before);
+      await page.keyboard.press('Enter');
+      await swapped(page);
+      assert((await html()) !== before, 'swapped');
+      await press(page, 'Undo');
+      await inState(page, 'undone');
+      assert((await html()) === before, await html());
+      await page.close();
+    });
+  }
+
   await check('a site that refuses the swap keeps the message and offers a copy', async () => {
     const page = await open('chatgpt.com');
     await page.keyboard.type(FLAGGED);

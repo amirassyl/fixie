@@ -208,11 +208,12 @@ class Coach {
   private async swap(bubble: CoachBubble, text: string, rewrite: string): Promise<void> {
     const words = isJapanese(text) ? LINES.ja : LINES.en;
     const editor = findEditor(document, this.site);
+    const html = editor?.innerHTML;
     const landed = editor !== null && (await replaceText(editor, rewrite));
     this.undim();
     if (this.bubble !== bubble) {
       // Cancelled halfway: give them their own words back.
-      if (landed && this.holds(rewrite)) await replaceText(editor, text);
+      if (landed && this.holds(rewrite)) await replaceText(editor, text, html);
       return;
     }
     if (!landed && !this.holds(text)) return this.close();
@@ -221,7 +222,7 @@ class Coach {
       this.cleared = normalize(rewrite);
       bubble.show('swapped', words.tip, {
         label: words.undo,
-        run: () => void this.undo(bubble, text),
+        run: () => void this.undo(bubble, text, html),
       });
     } else {
       this.cleared = normalize(text);
@@ -229,13 +230,13 @@ class Coach {
     }
   }
 
-  private async undo(bubble: CoachBubble, text: string): Promise<void> {
+  private async undo(bubble: CoachBubble, text: string, html?: string): Promise<void> {
     if (this.busy || this.bubble !== bubble) return;
     const editor = findEditor(document, this.site);
     if (!editor || this.cleared === null || !this.holds(this.cleared)) return this.close();
     this.busy = true;
     try {
-      const landed = await replaceText(editor, text);
+      const landed = await replaceText(editor, text, html);
       if (landed) this.cleared = normalize(text);
       if (this.bubble !== bubble) return;
       if (landed) {

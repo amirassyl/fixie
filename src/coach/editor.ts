@@ -67,9 +67,10 @@ export function typingElsewhere(editor: Editor): boolean {
 /**
  * Replaces the message through the editor's own input handling, so the site's state
  * stays in step with what is on screen. Returns whether the new text really landed.
+ * `html` is the box's own earlier content, to bring back its line breaks and formatting.
  * Stops without touching anything if the page moves on to something else meanwhile.
  */
-export async function replaceText(editor: Editor, text: string): Promise<boolean> {
+export async function replaceText(editor: Editor, text: string, html?: string): Promise<boolean> {
   const doc = editor.ownerDocument;
   const page = doc.location.href;
   const original = readEditor(editor);
@@ -83,15 +84,20 @@ export async function replaceText(editor: Editor, text: string): Promise<boolean
 
   // Rich editors handle pasted line breaks properly, so try a paste first.
   if (!(editor instanceof HTMLTextAreaElement)) {
-    if (!(await select()) || !holds(original)) return false;
-    const data = new DataTransfer();
-    data.setData('text/plain', text);
-    editor.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-    );
-    await nextFrames();
-    if (!samePlace()) return false;
-    if (holds(text)) return true;
+    for (const rich of html ? [html, null] : [null]) {
+      if (!(await select()) || !holds(original)) return false;
+      const data = new DataTransfer();
+      data.setData('text/plain', text);
+      if (rich !== null) data.setData('text/html', rich);
+      editor.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+      await nextFrames();
+      if (!samePlace()) return false;
+      if (holds(text)) return true;
+      // Partly changed: go straight to replacing everything below.
+      if (!holds(original)) break;
+    }
   }
 
   if (!(await select())) return false;
