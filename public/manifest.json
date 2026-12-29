@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Fixie",
   "short_name": "Fixie",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A tiny companion that closes distracting tabs and pauses chatbot prompts that skip the thinking, then suggests a better one.",
   "minimum_chrome_version": "116",
   "icons": {

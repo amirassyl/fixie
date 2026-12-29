@@ -18,7 +18,7 @@ Built at JAPAN BY CHOICE: Global Builders Hackathon (Beppu, December 19–20, 20
 
 ## Install
 
-1. Download `fixie-0.1.0.zip` from the
+1. Download `fixie-0.2.0.zip` from the
    [latest release](https://github.com/amirassyl/fixie/releases/latest) and unzip it.
 2. Open `chrome://extensions` in Chrome on a computer and turn on **Developer mode**.
 3. Click **Load unpacked** and choose the unzipped folder. Keep the folder: Chrome runs Fixie from it.
